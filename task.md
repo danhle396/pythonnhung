@@ -1,12 +1,12 @@
 # Trạm AIoT VKU – Task List
-## Giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo sớm khí dễ cháy/khói theo mức nguy hiểm — AI lai Edge–Cloud trên ESP32 + MQTT, 100 % Python
+## Giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo khí dễ cháy/khói theo mức nguy hiểm — AI lai Edge–Cloud trên ESP32 + MQTT, 100 % Python
 ### Target: Nguyên mẫu trạm chạy thật tại VKU (Đà Nẵng) + báo cáo, slide, video demo bảo vệ đồ án môn *Python cho hệ thống nhúng*
 
 **Platform:** ESP32 DevKit V1 (MicroPython) + Docker Compose (Mosquitto, TimescaleDB, FastAPI, Streamlit) | **Tool:** Python 3.12, scikit-learn, LightGBM, statsmodels, PyTorch, mpremote
 **Goal:** Trạm đo 5 loại cảm biến, cảnh báo khí 4 cấp ngay tại edge (< 1 s, chạy cả khi mất mạng), dự báo T/H 1/3/6 h (MAE T 1h < 1 °C, H 1h < 5 %RH) và xác suất mưa lệch Google ≤ 10 điểm %.
 
-> **Đề tài:** Trạm AIoT giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo sớm khí dễ cháy, khói theo mức nguy hiểm với AI lai Edge–Cloud trên ESP32 và MQTT.
-> **Tên tiếng Anh:** An AIoT Station for Environment Monitoring, Short-Term Weather Forecasts, and Early Warnings of Flammable Gas and Smoke by Danger Level, Using Edge–Cloud AI on ESP32 and MQTT.
+> **Đề tài:** Trạm AIoT giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo khí dễ cháy, khói theo mức nguy hiểm với AI lai Edge–Cloud trên ESP32 và MQTT.
+> **Tên tiếng Anh:** An AIoT Station for Environment Monitoring, Short-Term Weather Forecasts, and Warnings of Flammable Gas and Smoke by Danger Level, Using Edge–Cloud AI on ESP32 and MQTT.
 > **Sinh viên thực hiện:** Lê Thành Danh (23CE010), Nguyễn Bá Thiện (23CE076).
 
 > **TRẠNG THÁI (2026-11-27): Phase 1 (phần mềm + ML) ✅ | 1.7 Mưa miễn phí ⚠️ chờ số Google nhập tay | 2.2 Phần cứng ⚠️ trạm chạy thật trong nhà | 2.5–2.6 Đo đạc hiện trường ❌ Chưa bắt đầu**
@@ -29,7 +29,7 @@ cứng/người làm · ~~gạch ngang~~ đã bỏ khỏi đề tài (có lý do
 1. Thu thập liên tục: nhiệt độ, độ ẩm (DHT22), áp suất và nhiệt độ phụ (BMP280), cường độ ánh sáng (BH1750), mưa (YL-83), khí dễ cháy/khói (MQ-2).
 2. Truyền dữ liệu thời gian thực qua **MQTT** lên server.
 3. **Dự báo thời tiết ngắn hạn** (1h / 3h / 6h): nhiệt độ, độ ẩm, xác suất mưa. Áp suất chỉ là feature đầu vào, **không dự báo** (đã bỏ target `pres` và nowcast Zambretti ngày 2026-11-13). Xác suất mưa: xem 1.7.
-4. **Cảnh báo sớm đa cấp** khí dễ cháy/khói: 4 cấp (Bình thường → Chú ý → Cảnh báo → Nguy hiểm).
+4. **Cảnh báo đa cấp** khí dễ cháy/khói: 4 cấp (Bình thường → Chú ý → Cảnh báo → Nguy hiểm).
 5. **AI lai Edge–Cloud:** Edge (ESP32) cảnh báo khí ngay tại chỗ **bằng luật 4 cấp** (không dùng mô hình AI), phát hiện lỗi cảm biến, vẫn hoạt động khi mất mạng. Cloud (Python) dự báo thời tiết bằng học máy, xác nhận/leo thang cảnh báo (xu hướng ppm 10 phút), đẩy cấu hình/ngưỡng xuống thiết bị.
 6. Dashboard web (Streamlit) theo dõi realtime, lịch sử, dự báo và cảnh báo; thông báo qua Telegram/Email.
 

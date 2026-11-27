@@ -4,7 +4,7 @@
 > Phiên làm việc tiếp theo: đọc `task.md` (mục 0 — 3 nguyên tắc bắt buộc, trong đó **Nguyên tắc 3: luôn đồng bộ mọi thứ**)
 > → file này, rồi làm tiếp mục "CÒN LẠI" theo thứ tự. Cập nhật file này và `task.md` sau mỗi hạng mục hoàn thành.
 
-Cập nhật lần cuối: 2026-11-27 (đợt 18: bỏ mô hình AI cho khí — cảnh báo khí chỉ còn luật 4 cấp; 94 test pass)
+Cập nhật lần cuối: 2026-11-27 (đợt 19: tên đề tài bỏ chữ "sớm"; 94 test pass)
 
 ## ĐÃ XONG (đã chạy và kiểm chứng)
 
@@ -325,6 +325,11 @@ Cập nhật lần cuối: 2026-11-27 (đợt 18: bỏ mô hình AI cho khí —
 - [x] Test: ml 29 (−2), backend 24, firmware 32 (−1), dashboard 9 → **94 test pass**.
 - [ ] ⚙ Nạp firmware 2.1.0 lên board (`python firmware/deploy.py --port COM3`); file cũ `edge_ai.mpy`, `gas_model.mpy` trên board
       không còn được dùng, có thể xoá bằng `mpremote fs rm`.
+
+### Đợt 19 (2026-11-27) — tên đề tài bỏ chữ "sớm"
+- [x] Tên mới: **Trạm AIoT giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo khí dễ cháy, khói theo mức nguy hiểm với
+      AI lai Edge–Cloud trên ESP32 và MQTT** (EN bỏ "Early"). Sửa `README.md`, `task.md` (tiêu đề, đề tài, mục tiêu 4),
+      mô tả API trong `backend/app/main.py`, trang bìa slide `VKU_SLIDE_Newbie.pptx`.
 
 ## CÒN LẠI (cần người / phần cứng — phần mềm đã xong)
 - [ ] **Nhập số Google** (trang Dự báo → "Xác suất mưa so với Google") ≥ 40 giờ rồi bấm "Học lại hiệu chỉnh"; ghi % số giờ
