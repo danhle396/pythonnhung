@@ -12,10 +12,10 @@ import Part
 
 V = App.Vector
 
-LENGTH, WIDTH, HEIGHT = 230.0, 200.0, 200.0  # tổng thể
+LENGTH, WIDTH, HEIGHT = 175.0, 152.0, 152.0  # tổng thể, vừa máy in 18 cm
 WALL, FLOOR, ROOF = 1.2, 1.0, 1.2  # độ dày
-BOX_L, BOX_W, BOX_H = 138.0, 120.0, 62.0  # hộp đế
-EAVE_Z = 90.0  # mép mái; khe hở = EAVE_Z - BOX_H
+BOX_L, BOX_W, BOX_H = 112.0, 96.0, 45.0  # hộp đế
+EAVE_Z = 67.0  # mép mái; khe hở = EAVE_Z - BOX_H
 POST = 6.0
 DRAIN_D = 5.0
 BAR_W, BAR_T = 10.0, 2.4  # thanh giằng ở mép mái
@@ -38,8 +38,8 @@ def make_base():
     base = centered_box(0, 0, BOX_L, BOX_W, 0, BOX_H).cut(
         centered_box(0, 0, BOX_L - 2 * WALL, BOX_W - 2 * WALL, FLOOR, BOX_H + 1)
     )
-    for x in (-40, 0, 40):
-        for y in (-30, 30):
+    for x in (-30, 0, 30):
+        for y in (-25, 25):
             base = base.cut(Part.makeCylinder(DRAIN_D / 2, FLOOR + 2, V(x, y, -1)))
     for x, y in POSTS:
         post = centered_box(x, y, POST, POST, 0, EAVE_Z).fuse(
