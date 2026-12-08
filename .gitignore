@@ -29,3 +29,9 @@ Thumbs.db
 docs/architecture/*.bkp
 docs/architecture/.$*
 *.bkp
+
+# KiCad
+*.kicad_prl
+*.lck
+.history/
+*-backups/
