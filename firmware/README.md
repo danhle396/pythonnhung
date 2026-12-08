@@ -50,6 +50,8 @@ python -m mpremote connect COM5 repl         # xem log, Ctrl-] để thoát
 Sơ đồ đấu dây: `docs/hardware/wiring-1.png` (cảm biến), `wiring-2.png` (còi, LED, màn TFT); chân theo `src/config.py`.
 Đổi chân: sửa `src/config.py` **và** `docs/hardware/gen_wiring_drawio.py`, rồi chạy
 `python docs/hardware/gen_wiring_drawio.py` và `python tools/render_drawio.py docs/hardware/wiring.drawio`.
+Mạch in KiCad: `docs/hardware/kicad/` — đổi chân thì sửa thêm `gen_kicad.py` và chạy
+`"C:/Program Files/KiCad/10.0/bin/python.exe" docs/hardware/kicad/gen_kicad.py`.
 
 1. Đo thông mạch GND chung; không chập 5V–GND, 3V3–GND.
 2. Đo điện áp AO của MQ-2 (cấp 5 V) trong không khí sạch: phải ≤ 3,3 V vì AO nối thẳng GPIO32, không phân áp.

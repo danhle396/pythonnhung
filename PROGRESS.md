@@ -326,6 +326,17 @@ Cập nhật lần cuối: 2026-11-27 (đợt 18: bỏ mô hình AI cho khí —
 - [ ] ⚙ Nạp firmware 2.1.0 lên board (`python firmware/deploy.py --port COM3`); file cũ `edge_ai.mpy`, `gas_model.mpy` trên board
       không còn được dùng, có thể xoá bằng `mpremote fs rm`.
 
+### Đợt 19 (2026-11-27) — mạch in KiCad (board đế cắm ESP32 DevKit V1)
+- [x] `docs/hardware/kicad/gen_kicad.py` (chạy bằng Python của KiCad 10) sinh `aiot_station.kicad_sch/.kicad_pcb/.kicad_pro`:
+      ESP32 DevKit V1 30 chân cắm 2 hàng socket (cách 25,4 mm), header cho MQ-2, YL-83, BH1750, BMP280, TFT ST7735S, DHT22,
+      LED xanh/đỏ + 220 Ω, còi, tụ 100 µF trên 5 V, 4 lỗ M3; chân theo `config.py`/`gen_wiring_drawio.py` (không LED vàng, không relay).
+- [x] PCB 2 lớp 106,7 × 82,6 mm, tự đi dây **chỉ góc 45°** (bộ định tuyến lưới trong script), đổ GND 2 lớp, cấm đồng dưới anten.
+- [x] Kiểm chứng: ERC 0, DRC 0 lỗi, 0 net hở, khớp schematic–PCB; đối chiếu 72/72 chân với bảng chân. Xuất `schematic.pdf`,
+      `pcb_routing.pdf`, `pcb_3d_top.png`, `aiot_station_gerber.zip` (Gerber + khoan).
+- [x] Bản **1 lớp** (`gen_kicad.py --1layer` → `docs/hardware/kicad/1layer/`, 139,7 × 101,6 mm, chỉ B.Cu, không via):
+      đi đủ 17 net tín hiệu, 0 dây nhảy, DRC 0 vi phạm; **GND, +5V, +3V3 cố ý để hở** (ratsnest) để tự nối tay.
+- [ ] ⚙ Đo khoảng cách 2 hàng chân của bo ESP32 thật trước khi đặt mạch (bản 30 chân thường 25,4 mm; nếu khác thì sửa `J2` trong script).
+
 ## CÒN LẠI (cần người / phần cứng — phần mềm đã xong)
 - [ ] **Nhập số Google** (trang Dự báo → "Xác suất mưa so với Google") ≥ 40 giờ rồi bấm "Học lại hiệu chỉnh"; ghi % số giờ
       lệch ≤ 10 trước/sau khi học vào `task.md` (Metrics) và slide.
