@@ -21,7 +21,7 @@ from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 OUT = Path(__file__).parent
 
 # ---- Kích thước tổng thể ----
-LENGTH, WIDTH, HEIGHT = 230.0, 200.0, 200.0
+LENGTH, WIDTH, HEIGHT = 175.0, 152.0, 152.0  # vừa máy in 18 cm, chừa lề 2,5 mm
 
 # ---- Độ dày (mỏng để tiết kiệm nhựa, bội số của đầu in 0,4 mm) ----
 WALL = 1.2
@@ -29,9 +29,9 @@ FLOOR = 1.0
 ROOF = 1.2
 
 # ---- Đế ----
-BOX_L, BOX_W = 138.0, 120.0  # kích thước ngoài của hộp đế
-BOX_H = 62.0  # miệng hộp
-EAVE_Z = 90.0  # mép mái; khe hở đưa mạch = EAVE_Z - BOX_H
+BOX_L, BOX_W = 112.0, 96.0  # kích thước ngoài của hộp đế
+BOX_H = 45.0  # miệng hộp
+EAVE_Z = 67.0  # mép mái; khe hở đưa mạch = EAVE_Z - BOX_H
 POST = 6.0  # cột vuông ở 4 góc
 DRAIN_D = 5.0  # lỗ thoát nước / thông gió ở đáy
 
@@ -40,6 +40,9 @@ BAR_W, BAR_T = 10.0, 2.4  # 2 thanh giằng ở mép mái
 PEG, PEG_H = 3.6, 2.0
 PEG_HOLE = 4.0  # hở 0,2 mm mỗi bên
 TIE_D = 3.5  # lỗ luồn dây rút giữ mái
+
+# ---- Máy in ----
+BED = 180.0  # vùng in tối đa mỗi chiều (18 x 18 x 18 cm)
 
 ROOF_H = HEIGHT - EAVE_Z
 POSTS = [
@@ -62,8 +65,8 @@ def make_base():
     base = box(-hl, -hw, 0, hl, hw, BOX_H) - box(
         -hl + WALL, -hw + WALL, FLOOR, hl - WALL, hw - WALL, BOX_H + 1
     )
-    for x in (-40, 0, 40):
-        for y in (-30, 30):
+    for x in (-30, 0, 30):
+        for y in (-25, 25):
             hole = Manifold.cylinder(FLOOR + 2, DRAIN_D / 2, circular_segments=48)
             base -= hole.translate([x, y, -1])
     for x, y in POSTS:
@@ -111,17 +114,6 @@ def make_roof():
     return roof
 
 
-def split_roof(roof):
-    """Cắt đôi mái cho máy in bàn nhỏ, kèm 2 bản nối dán đè lên thanh giằng."""
-    plus = roof.trim_by_plane([1, 0, 0], 0)
-    minus = roof.trim_by_plane([-1, 0, 0], 0)
-    y_bar = (BOX_W - POST) / 2
-    plates = Manifold()
-    for sy in (-1, 1):
-        plates += centered_box(0, sy * (y_bar - 15), 30, BAR_W - 2, 0, 1.6)
-    return plus, minus, plates
-
-
 def to_mesh(solid):
     m = solid.to_mesh()
     return trimesh.Trimesh(
@@ -133,6 +125,8 @@ def export(solid, name):
     mesh = to_mesh(solid)
     mesh.apply_translation([0, 0, -mesh.bounds[0][2]])
     assert mesh.is_watertight, f"{name}: lưới bị hở"
+    assert mesh.extents.max() <= BED, f"{name}: không vừa bàn in {BED:.0f} mm"
+    assert len(mesh.split(only_watertight=False)) == 1, f"{name}: có mảnh rời"
     mesh.export(OUT / name)
     size = mesh.extents
     grams = solid.volume() / 1000 * 1.24  # PLA 1,24 g/cm3, tính đặc 100 %
@@ -147,7 +141,7 @@ def preview(base, roof):
     fig = plt.figure(figsize=(14, 7))
     light = np.array([0.3, -0.7, 0.65])
     light /= np.linalg.norm(light)
-    for i, (title, lift) in enumerate((("Lắp hoàn chỉnh", 0), ("Nhấc mái", 80))):
+    for i, (title, lift) in enumerate((("Lắp hoàn chỉnh", 0), ("Nhấc mái", 60))):
         ax = fig.add_subplot(1, 2, i + 1, projection="3d")
         polys, colors = [], []
         for solid, rgb, dz in (
@@ -167,8 +161,8 @@ def preview(base, roof):
             Poly3DCollection(polys, facecolors=colors, edgecolors=colors, linewidths=0.2)
         )
         top = HEIGHT + lift
-        ax.set(xlim=(-120, 120), ylim=(-120, 120), zlim=(0, top), title=title)
-        ax.set_box_aspect((240, 240, top))
+        ax.set(xlim=(-95, 95), ylim=(-95, 95), zlim=(0, top), title=title)
+        ax.set_box_aspect((190, 190, top))
         ax.view_init(elev=14, azim=-52)
         ax.set_axis_off()
     fig.tight_layout()
@@ -184,10 +178,6 @@ def main():
 
     export(base, "base.stl")
     export(roof, "roof.stl")
-    plus, minus, plates = split_roof(roof)
-    export(plus, "roof_half_A.stl")
-    export(minus, "roof_half_B.stl")
-    export(plates, "roof_splice.stl")
     preview(base, roof)
 
     gap = EAVE_Z - BOX_H

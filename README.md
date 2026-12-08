@@ -1,8 +1,8 @@
 # Trạm AIoT giám sát môi trường — VKU Đà Nẵng
 
-**Trạm AIoT giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo sớm khí dễ cháy, khói theo mức nguy hiểm với AI lai Edge–Cloud trên ESP32 và MQTT.**
+**Trạm AIoT giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo khí dễ cháy, khói theo mức nguy hiểm với AI lai Edge–Cloud trên ESP32 và MQTT.**
 
-*An AIoT Station for Environment Monitoring, Short-Term Weather Forecasts, and Early Warnings of Flammable Gas and Smoke by Danger Level, Using Edge–Cloud AI on ESP32 and MQTT.*
+*An AIoT Station for Environment Monitoring, Short-Term Weather Forecasts, and Warnings of Flammable Gas and Smoke by Danger Level, Using Edge–Cloud AI on ESP32 and MQTT.*
 
 Sinh viên thực hiện: Lê Thành Danh (23CE010), Nguyễn Bá Thiện (23CE076).
 
