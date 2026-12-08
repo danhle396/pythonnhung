@@ -85,7 +85,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="VKU AIoT Station API", version="1.0.0", lifespan=lifespan,
-              description="Trạm AIoT giám sát môi trường — dự báo thời tiết ngắn hạn & cảnh báo sớm khí dễ cháy, khói "
+              description="Trạm AIoT giám sát môi trường — dự báo thời tiết ngắn hạn & cảnh báo khí dễ cháy, khói "
                           "theo mức nguy hiểm")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.include_router(routes.router)

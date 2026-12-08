@@ -4,7 +4,7 @@
 > Phiên làm việc tiếp theo: đọc `task.md` (mục 0 — 3 nguyên tắc bắt buộc, trong đó **Nguyên tắc 3: luôn đồng bộ mọi thứ**)
 > → file này, rồi làm tiếp mục "CÒN LẠI" theo thứ tự. Cập nhật file này và `task.md` sau mỗi hạng mục hoàn thành.
 
-Cập nhật lần cuối: 2026-11-27 (đợt 18: bỏ mô hình AI cho khí — cảnh báo khí chỉ còn luật 4 cấp; 94 test pass)
+Cập nhật lần cuối: 2026-11-27 (đợt 19: tên đề tài bỏ chữ "sớm"; 94 test pass)
 
 ## ĐÃ XONG (đã chạy và kiểm chứng)
 
@@ -326,7 +326,12 @@ Cập nhật lần cuối: 2026-11-27 (đợt 18: bỏ mô hình AI cho khí —
 - [ ] ⚙ Nạp firmware 2.1.0 lên board (`python firmware/deploy.py --port COM3`); file cũ `edge_ai.mpy`, `gas_model.mpy` trên board
       không còn được dùng, có thể xoá bằng `mpremote fs rm`.
 
-### Đợt 19 (2026-11-27) — mạch in KiCad (board đế cắm ESP32 DevKit V1)
+### Đợt 19 (2026-11-27) — tên đề tài bỏ chữ "sớm"
+- [x] Tên mới: **Trạm AIoT giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo khí dễ cháy, khói theo mức nguy hiểm với
+      AI lai Edge–Cloud trên ESP32 và MQTT** (EN bỏ "Early"). Sửa `README.md`, `task.md` (tiêu đề, đề tài, mục tiêu 4),
+      mô tả API trong `backend/app/main.py`, trang bìa slide `VKU_SLIDE_Newbie.pptx`.
+
+### Đợt 20 (2026-11-27) — mạch in KiCad (board đế cắm ESP32 DevKit V1)
 - [x] `docs/hardware/kicad/gen_kicad.py` (chạy bằng Python của KiCad 10) sinh `aiot_station.kicad_sch/.kicad_pcb/.kicad_pro`:
       ESP32 DevKit V1 30 chân cắm 2 hàng socket (cách 25,4 mm), header cho MQ-2, YL-83, BH1750, BMP280, TFT ST7735S, DHT22,
       LED xanh/đỏ + 220 Ω, còi, tụ 100 µF trên 5 V, 4 lỗ M3; chân theo `config.py`/`gen_wiring_drawio.py` (không LED vàng, không relay).
