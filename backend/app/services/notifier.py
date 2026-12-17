@@ -15,7 +15,7 @@ from app.core.config import Settings
 log = logging.getLogger(__name__)
 LEVEL_INFO = {0: ("🟢", "Bình thường"), 1: ("🟡", "Chú ý"), 2: ("🟠", "Cảnh báo"), 3: ("🔴", "NGUY HIỂM")}
 TYPE_NAME = {"gas": "Khí dễ cháy / khói", "sensor_fault": "Lỗi cảm biến",
-             "device_offline": "Mất kết nối thiết bị", "test": "Thử còi"}
+             "device_offline": "Mất kết nối thiết bị", "device_online": "Có lại kết nối", "test": "Thử còi"}
 
 
 class Notifier:
@@ -35,6 +35,11 @@ class Notifier:
     def format_alert(self, a, reminder=False) -> str:
         emoji, name = LEVEL_INFO.get(a.level, ("⚪", str(a.level)))
         ts = a.ts if a.ts.tzinfo else a.ts.replace(tzinfo=dt.timezone.utc)
+        if a.type in ("device_offline", "device_online"):  # tin ngắn, không từ kỹ thuật
+            head = "🔴 <b>Trạm mất kết nối</b>" if a.type == "device_offline" else "🟢 <b>Trạm có lại kết nối</b>"
+            return "\n".join([f"{head} — {html.escape(a.device_id)} (VKU, Đà Nẵng)",
+                              f"Lúc {ts.astimezone(self.tz):%H:%M:%S %d/%m/%Y}",
+                              html.escape(a.message or "")])
         lines = [f"{emoji} <b>{'[NHẮC LẠI] ' if reminder else ''}{name}</b> — {TYPE_NAME.get(a.type, a.type)}",
                  f"Thiết bị: <code>{html.escape(a.device_id)}</code> (VKU, Ngũ Hành Sơn, Đà Nẵng)",
                  f"Thời gian: {ts.astimezone(self.tz):%H:%M:%S %d/%m/%Y}"]

@@ -20,7 +20,7 @@ Sơ đồ khối toàn hệ thống: `system_block_diagram.drawio`, trang 1 (xem
 | —     | Truyền tin MQTT       | Bản tin của trạm và backend                 | Xác thực, phân quyền topic, LWT, retain          | Bản tin tới đúng nơi nhận                        | `broker/` (chi tiết ở `mqtt.md`)           |
 | IPO-2 | Thu nhận và lưu trữ   | telemetry, alert, status, ack               | Kiểm tra dữ liệu, chống trùng, ghi lô            | Dữ liệu trong CSDL, luồng realtime               | `backend/app/mqtt/ingest.py`               |
 | IPO-3 | Cảnh báo (cloud)      | Cảnh báo từ trạm, ppm 10 phút gần nhất, LWT | Chọn kênh theo cấp, leo thang, phát hiện offline | Telegram/Email, lệnh `escalate`                  | `backend/app/services/alert_service.py`    |
-| IPO-4 | Dự báo (cloud)        | Open-Meteo, Ensemble, số Google nhập tay    | GBDT nhiệt độ/độ ẩm, xác suất mưa từ ensemble    | Dự báo 1/3/6 giờ, bản tin cho TFT                | `backend/app/services/forecast_service.py` |
+| IPO-4 | Dự báo (cloud)        | Số đo trạm, Ensemble, số Google nhập tay    | GBDT nhiệt độ/độ ẩm, xác suất mưa từ ensemble    | Dự báo 1/3/6 giờ, bản tin cho TFT                | `backend/app/services/forecast_service.py` |
 | IPO-5 | Dashboard và REST API | Thao tác người dùng, dữ liệu CSDL           | JWT, truy vấn, cấu hình có phiên bản             | 6 trang Streamlit, Grafana, CSV, lệnh xuống trạm | `backend/app/api/`, `dashboard/`           |
 | IPO-6 | Huấn luyện mô hình    | Open-Meteo 2021–2025                        | scikit-learn, LightGBM: huấn luyện, chọn mô hình | File mô hình dự báo, bảng kết quả                | `ml/` (chạy trên laptop)                   |
 
@@ -133,12 +133,13 @@ Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
 **Vai trò:** cứ 10 phút dự báo nhiệt độ, độ ẩm và xác suất mưa cho 1/3/6 giờ tới, rồi gửi về trạm và dashboard.
 
 **Input**
-- Quan trắc Open-Meteo 4 ngày gần nhất tại toạ độ trạm (chỉ các giờ đã qua).
+- Số đo của trạm trong **lượt chạy liên tục hiện tại** (từ lúc cắm nguồn; mất dữ liệu > 10 phút là lượt mới), trung bình
+  theo giờ: nhiệt độ DHT22, độ ẩm, áp suất mực nước biển, điểm sương, nắng ước từ lux, mưa YL-83 (giờ có mưa khi ướt ≥ 2 phút).
 - Open-Meteo Ensemble cho các giờ tới: ECMWF 51 + GFS 31 + ICON 40 phương án, miễn phí.
 - Hiệu chỉnh mưa học từ số Google nhập tay (`ml/models/rain_calib.json`).
 - Mức mưa YL-83 mới nhất của trạm (trong 15 phút gần nhất).
 - Các mô hình GBDT đang dùng (`ml/models/registry.json`).
-- Nhiệt độ và độ ẩm của trạm **không** dùng làm đầu vào, vì trạm đặt trong nhà.
+- Mô hình vẫn học trên Open-Meteo 2021–2025; trạm chỉ là đầu vào. Lượt chạy < 24 giờ thì các đặc trưng trễ chưa có được điền.
 
 **Xử lý** (APScheduler, 10 phút/lần)
 1. Làm sạch chuỗi giờ, tạo 56 feature.
@@ -151,7 +152,7 @@ Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
    - Ánh xạ đẳng biến (isotonic) nếu đã học.
    - Trạm đang báo mưa thì cộng +10 / +5 / 0 điểm (tối đa 10).
    - Không lấy được ensemble thì dùng GBDT mưa.
-4. Không có cả Open-Meteo lẫn ensemble thì bỏ qua lượt đó.
+4. Trạm im lặng > 15 phút (hết pin) và không có ensemble thì bỏ qua lượt đó.
 
 **Output**
 - Bảng `forecasts`: giá trị, cận dưới/trên, phiên bản mô hình, nguồn. Mưa lưu cả 3 số `rain_prob` (hiển thị),

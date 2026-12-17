@@ -23,8 +23,8 @@ Sơ đồ tuần tự: `system_block_diagram.drawio`, trang 3 (ảnh `system_blo
 
 ## Luồng dự báo thời tiết
 
-1. Cứ 10 phút, forecast service lấy quan trắc Open-Meteo 4 ngày gần nhất và Open-Meteo Ensemble các giờ tới, cùng mức
-   mưa YL-83 mới nhất của trạm.
+1. Cứ 10 phút, forecast service lấy số đo trạm của lượt chạy liên tục hiện tại (trung bình theo giờ, từ TimescaleDB) và
+   Open-Meteo Ensemble các giờ tới, cùng mức mưa YL-83 mới nhất của trạm.
 2. GBDT (LightGBM) dự báo nhiệt độ, độ ẩm cho 1/3/6 giờ tới, kèm khoảng tin cậy 95 %.
 3. Xác suất mưa lấy từ ensemble, hiệu chỉnh theo số Google nhập tay. Trạm đang báo mưa thì cộng thêm điểm.
    Không lấy được ensemble thì dùng GBDT.

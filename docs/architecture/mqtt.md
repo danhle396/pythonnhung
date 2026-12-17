@@ -103,7 +103,7 @@ Cảm biến lỗi thì trường tương ứng gửi `null`. Backend loại cá
 {"cmd":"escalate","id":"<uuid>","level":3}
 {"version":4,"th1":300,"th2":1000,"th3":2000,"slope1":15,"dtemp3":1.0,"hyst":0.15,
  "debounce_up":3,"debounce_down":5,"telemetry_ms":10000,"r0_kohm":10.2}
-{"device_id":"station01","ts":1762671600,"source":"open-meteo+ensemble","rain_source":"ensemble",
+{"device_id":"station01","ts":1762671600,"source":"station+ensemble","rain_source":"ensemble",
  "summary":"1h 28.8C 3h 28.0C Mua3h 45%",
  "items":[{"target":"temp","h":1,"value":28.83,"lower":27.97,"upper":29.70,"model_ver":"fc-temp_1h-..."},
           {"target":"rain_prob","h":3,"value":0.45,"lower":null,"upper":null,"model_ver":"ens-default+station"}]}

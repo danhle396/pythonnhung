@@ -9,7 +9,7 @@ Mọi sơ đồ của dự án đều là file **draw.io**. Mở bằng [diagram
 |                                                    | 3     | Luồng cảnh báo khí (sơ đồ tuần tự)                | `system_block_diagram-3.png`   |
 | `docs/hardware/wiring.drawio`                      | 1–2   | Đấu dây: cảm biến; còi, LED, màn TFT              | `wiring-1.png`, `wiring-2.png` |
 
-Sửa xong thì xuất lại ảnh (ảnh nằm cạnh file `.drawio`), rồi thay ảnh trong slide `docs/report/VKU_SLIDE_Newbie.pptx`:
+Sửa xong thì xuất lại ảnh (ảnh nằm cạnh file `.drawio`), rồi thay ảnh trong slide bản mới nhất `docs/report/VKU_SLIDE_Newbie_v2.pptx` (không ghi đè bản cũ):
 
 ```bash
 python tools/render_drawio.py docs/architecture/system_block_diagram.drawio
@@ -23,7 +23,7 @@ python tools/render_drawio.py docs/hardware/wiring.drawio
 1. **Cảm biến** (5 loại) → **ESP32**: lọc nhiễu và tự quyết định cấp cảnh báo khí, bật còi, LED, màn TFT.
 2. ESP32 ⇄ **Mosquitto** ⇄ **Backend** qua MQTT. Trạm gửi số đo và cảnh báo lên (QoS 0, kèm số thứ tự `seq` và đệm
    offline); cloud gửi lệnh, cấu hình và dự báo xuống.
-3. **Backend** lưu dữ liệu vào TimescaleDB, dự báo nhiệt độ/độ ẩm bằng GBDT từ Open-Meteo, gửi Telegram/Email và phục vụ
+3. **Backend** lưu dữ liệu vào TimescaleDB, dự báo nhiệt độ/độ ẩm bằng GBDT từ số đo trạm (mô hình học trên Open-Meteo 2021–2025), gửi Telegram/Email và phục vụ
    dashboard. Xác suất mưa lấy từ Open-Meteo Ensemble (ECMWF/GFS/ICON), hiệu chỉnh theo số Google nhập ở dashboard,
    cộng thêm khi YL-83 đang báo mưa.
 4. **Huấn luyện offline** (`ml/`) tạo mô hình dự báo thời tiết cho backend. Cảnh báo khí không dùng mô hình AI.

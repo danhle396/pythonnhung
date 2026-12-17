@@ -33,8 +33,10 @@ GRU_NAME = "GRU (PyTorch)"
 
 def load_dataset(cfg):
     raw = pd.read_csv(ML_DIR / cfg["data_csv"], parse_dates=["time"], index_col="time")
+    raw = raw.loc[cfg.get("data_start", raw.index.min()):].dropna(subset=["temperature_2m", "relative_humidity_2m"])
     can = fe.clean(fe.open_meteo_to_canonical(raw))
-    F = fe.build_features(can)
+    nwp = pd.read_csv(ML_DIR / cfg["nwp_csv"], parse_dates=["time"], index_col="time") if cfg.get("nwp_csv") else None
+    F = fe.build_features(can, nwp)
     Y = fe.build_targets(can, cfg["horizons"])
     ok = F.notna().all(axis=1) & Y.notna().all(axis=1)
     idx = F.index[ok]
@@ -230,8 +232,8 @@ def main(argv=None):
     gru_pred = {}
     if cfg["gru"]["enabled"]:
         g = cfg["gru"]
-        seq_cols = ["temp", "hum", "pres", "dew", "dpd", "sky", "is_rain", "hour_sin", "hour_cos",
-                    "doy_sin", "doy_cos", "pres_d3"]
+        seq_cols = ["temp", "hum", "dew", "dpd", "sky", "is_rain", "hour_sin", "hour_cos",
+                    "doy_sin", "doy_cos", "nwp_dT3", "nwp_dH3"]
         s_seq = StandardScaler().fit(F.loc[tr, seq_cols].to_numpy())
         out_cols = [f"{t}_{h}h" for t in cfg["targets"] for h in cfg["horizons"]]
         y_sc = StandardScaler().fit(Y.loc[tr, out_cols].to_numpy())
@@ -262,6 +264,9 @@ def main(argv=None):
             preds["Persistence"] = np.zeros(len(te))
             sn = fe.seasonal_naive(can, target, h)
             preds["Seasonal naive"] = pd.Series(sn, index=can.index).loc[te].to_numpy()
+            nwp_col = f"nwp_d{'T' if target == 'temp' else 'H'}{h}"
+            if nwp_col in F:
+                preds["Open-Meteo Δ"] = F.loc[te, nwp_col].to_numpy()  # trạm + mức thay đổi Open-Meteo, không học
             t0 = time.perf_counter()
             hw_all, hw_par = holt_winters_rolling(x_abs, tr.max(), cfg["holt_winters"]["fit_last_hours"],
                                                   cfg["holt_winters"]["season_length"], h)

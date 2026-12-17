@@ -4,7 +4,7 @@
 > Phiên làm việc tiếp theo: đọc `task.md` (mục 0 — 3 nguyên tắc bắt buộc, trong đó **Nguyên tắc 3: luôn đồng bộ mọi thứ**)
 > → file này, rồi làm tiếp mục "CÒN LẠI" theo thứ tự. Cập nhật file này và `task.md` sau mỗi hạng mục hoàn thành.
 
-Cập nhật lần cuối: 2026-11-27 (đợt 19: tên đề tài bỏ chữ "sớm"; 94 test pass)
+Cập nhật lần cuối: 2026-12-16 (đợt 22: đầu vào dự báo = số đo trạm; sơ đồ khối + slide v2; 99 test pass)
 
 ## ĐÃ XONG (đã chạy và kiểm chứng)
 
@@ -323,8 +323,8 @@ Cập nhật lần cuối: 2026-11-27 (đợt 19: tên đề tài bỏ chữ "s�
       config), `diagrams.md`, `tools/label_logger.py` (dùng để đánh giá luật), `task.md` (TRẠNG THÁI, mục tiêu, pipeline, Nguyên tắc 1–2,
       1.2–1.4, 1.6, 1.8–1.11, 2.1, cây thư mục, 2.2, 2.3, 2.6, Timeline, Metrics, Rủi ro, tài liệu tham khảo).
 - [x] Test: ml 29 (−2), backend 24, firmware 32 (−1), dashboard 9 → **94 test pass**.
-- [ ] ⚙ Nạp firmware 2.1.0 lên board (`python firmware/deploy.py --port COM3`); file cũ `edge_ai.mpy`, `gas_model.mpy` trên board
-      không còn được dùng, có thể xoá bằng `mpremote fs rm`.
+- [x] ⚙ Nạp firmware 2.1.0 lên board (2026-12-16, `python firmware/deploy.py --port COM3`); file cũ `edge_ai.mpy`, `gas_model.mpy` trên board
+      không còn được dùng → đã xoá 2026-12-16 (đợt 21).
 
 ### Đợt 19 (2026-11-27) — tên đề tài bỏ chữ "sớm"
 - [x] Tên mới: **Trạm AIoT giám sát môi trường, dự báo thời tiết ngắn hạn và cảnh báo khí dễ cháy, khói theo mức nguy hiểm với
@@ -342,12 +342,51 @@ Cập nhật lần cuối: 2026-11-27 (đợt 19: tên đề tài bỏ chữ "s�
       đi đủ 17 net tín hiệu, 0 dây nhảy, DRC 0 vi phạm; **GND, +5V, +3V3 cố ý để hở** (ratsnest) để tự nối tay.
 - [ ] ⚙ Đo khoảng cách 2 hàng chân của bo ESP32 thật trước khi đặt mạch (bản 30 chân thường 25,4 mm; nếu khác thì sửa `J2` trong script).
 
+### Đợt 21 (2026-12-16) — trạm chạy trên mạch in; mức mưa YL-83 tính trên máy chủ
+- [x] Nạp firmware 2.1.0 (`python firmware/deploy.py --port COM3`, MicroPython 1.29 có sẵn). Log: `[BOOT] ... fw 2.1.0`,
+      `[SENS] I2C ['0x23', '0x76'] BMP280:1 BH1750:1` trên mạch in 1 lớp.
+- [x] Cấp USB máy tính: sụt nguồn ngay sau khi đọc cảm biến (lúc bật Wi-Fi), mất cả cổng COM mỗi 2–5 s. Đổi sang **sạc dự phòng**:
+      chạy liên tục từ 15:31 (5 s/bản tin); khoảng trống 16:10–16:23 do người dùng rút nguồn/mở nhà, không phải sụt nguồn.
+- [x] Backend tự tính `rain_level` từ `rain_raw` lúc nhận (`ingest.rain_level_from_mv`, ngưỡng `RAIN_MV_DRY/DRIZZLE/MODERATE`
+      = 3130/2600/2000 mV, đổi qua `.env`); mức board gửi khác thì lưu `extra.rain_level_board`. Lý do: YL-83 khô đo 3134 mV, chỉ
+      hơn ngưỡng 4 mV; ngưỡng nằm trên máy chủ thì chỉnh được khi nhà trạm đã đóng kín. Test backend +1 (đã thử cài lỗi `>=`→`>`, test FAIL).
+- [x] Build lại backend + dashboard (`docker compose up -d --build backend dashboard`), bản tin mới có `rain_level` do máy chủ tính.
+- [x] **Lỗi MQTT tự ngắt mỗi 22–23 s** (233 lần ngắt, 241 cảnh báo `device_offline` từ 15:32): `mqtt.check_msg` chỉ ping khi 7,5 s
+      không GỬI; gửi QoS 0 mỗi 5 s thì không bao giờ ping, broker không trả gì → trạm tự ngắt sau 1,5×keepalive. Sửa: ping cả khi
+      7,5 s không NHẬN (tối đa 1 lần / 7,5 s). Test mới (keepalive 1 s, gửi 0,2 s) FAIL trên code cũ, pass trên code mới.
+- [x] **MQ-2 "đứng yên" không còn là lỗi**: không khí sạch thì tín hiệu nằm ở đáy ADC (142 mV) → firmware cũ báo `FAULT_STUCK`
+      sau 300 mẫu, dashboard hiện "Lỗi" (khi xịt gas vẫn báo đúng cấp 2–3). Bỏ luật này; chỉ còn lỗi mất tín hiệu / bão hoà.
+      Test mới FAIL trên code cũ. Firmware 34 test pass.
+- [x] Nạp **fw 2.1.1** (17:33:57). Theo dõi 6 phút: 0 lần ngắt MQTT, 0 cảnh báo `device_offline` mới, không khoảng trống > 12 s,
+      `gas_ok` đúng suốt dù MQ-2 đứng yên 142 mV; API sức khoẻ cảm biến: cả 5 cảm biến "Hoạt động bình thường".
+- [ ] ⚙ Quan sát: nhiệt độ trong nhà tăng ≈ 2 °C trong 15 phút sau khi đóng (29,5 → 31,5 °C, ẩm 82,7 → 72 %) — kiểm tra DHT22 có bị
+      MQ-2/ESP32 làm nóng không trước khi dùng số đo trạm cho mô hình.
+- [x] Xoá file cũ trên board (`gas_model.mpy`, `edge_ai.mpy`, `nowcast.mpy`, `nowcast.json`, `main_off.py`; firmware không còn
+      tham chiếu) sau khi sao lưu vào `_backup_board_files_2026-12-16/`. Flash trống 1960 KB.
+
+### Đợt 22 (2026-12-16) — đầu vào dự báo là số đo thật của trạm, không còn 4 ngày Open-Meteo
+- [x] `forecast_service.station_run`: lấy số đo của **lượt chạy liên tục hiện tại** (mất dữ liệu > `STATION_RUN_GAP_MIN = 10` phút
+      là lượt mới; tối đa 72 h); trạm im lặng > 15 phút thì không dự báo nhiệt/ẩm. Không đặt số giờ tối thiểu (yêu cầu người dùng:
+      trạm chạy liên tục tới khi hết pin). `features.station_to_canonical`: temp DHT22, ẩm, áp suất MSL, điểm sương, nắng từ lux/110.
+      Mô hình vẫn học trên Open-Meteo 2021–2025 (trạm mới có 12 giờ dữ liệu). Bỏ `_open_meteo_recent`, `USE_OPEN_METEO` →
+      `USE_STATION_INPUT` (đã đổi trong `.env`).
+- [x] Chạy thật: giờ 17:00 bị tính "có mưa" do xung YL-83 lúc khởi động (286 / 2645 mV, 17:02:43–17:03:06) và dao động khô
+      3127–3134 mV quanh ngưỡng 3130 → LightGBM mưa 69–86 %. Sửa: `RAIN_MV_DRY` máy chủ 3130 → **3100**; giờ có mưa khi ướt
+      ≥ `RAIN_WET_MIN_MINUTES = 2` phút (phút ướt = quá nửa bản tin ướt). Sau sửa: is_rain = 0, LightGBM mưa 10–31 %.
+- [x] Test backend 25 → 27 (viết lại test dự báo: lượt chạy hiện tại, lượt chạy ngắn 20 phút, trạm không chạy; thêm xung mưa ngắn). Cài lỗi giả
+      (bỏ cắt lượt chạy / bỏ kiểm tra trạm còn chạy / ướt 1 phút là mưa) → test FAIL. Tổng **99 test pass** (ml 29 · backend 27 · firmware 34 · dashboard 9).
+- [x] Sơ đồ khối trang 1 sửa tại chỗ: Open-Meteo chỉ còn "lịch sử → huấn luyện" + ensemble; Backend thêm "Đầu vào: số đo trạm,
+      lượt chạy hiện tại", Ingest tính mức mưa; nhãn DB "SQLAlchemy / số đo trạm"; nhãn Open-Meteo → Backend "ensemble mưa".
+      Xuất lại PNG; slide **`VKU_SLIDE_Newbie_v2.pptx`** (trang 4 ảnh mới; không ghi đè bản cũ). Sửa `ipo.md`, `sequences.md`,
+      `mqtt.md`, `diagrams.md`, `README.md`, `task.md`.
+- [ ] ⚙ Rủi ro đã báo người dùng: trạm trong nhà / DHT22 có thể bị MQ-2 làm nóng (≈ 30 °C) → đầu vào lệch → dự báo lệch.
+
 ## CÒN LẠI (cần người / phần cứng — phần mềm đã xong)
 - [ ] **Nhập số Google** (trang Dự báo → "Xác suất mưa so với Google") ≥ 40 giờ rồi bấm "Học lại hiệu chỉnh"; ghi % số giờ
       lệch ≤ 10 trước/sau khi học vào `task.md` (Metrics) và slide.
-- [ ] **Nạp firmware** có `TELEMETRY_PERIOD_MS = 5000` (`python firmware/deploy.py --port COM3`; nếu lỗi truyền thì chép từng file
+- [x] **Nạp firmware** có `TELEMETRY_PERIOD_MS = 5000` (2026-12-16) (`python firmware/deploy.py --port COM3`; nếu lỗi truyền thì chép từng file
       bằng `mpremote fs cp`) — hoặc đặt `telemetry_ms = 5000` ở trang Thiết bị khi trạm online.
-- [ ] **Nguồn trạm**: board tự khởi động lại khi bật Wi-Fi (POWERON_RESET) khi cấp nguồn qua USB → dùng nguồn 5 V/2 A vào VIN.
+- [x] **Nguồn trạm** (2026-12-16: chạy bằng sạc dự phòng): board tự khởi động lại khi bật Wi-Fi (POWERON_RESET) khi cấp nguồn qua USB → dùng nguồn 5 V/2 A vào VIN.
 - [ ] Trạm mất kết nối MQTT (LWT) ≈ 15–20 s sau mỗi lần báo động cấp 3 (còi + đèn đỏ + đốt MQ-2) khi cấp nguồn USB → nguồn 5 V/2 A vào VIN.
 - [ ] YL-83: thử ướt nửa tấm / cả tấm để chốt ngưỡng mưa vừa/to (đang ước lượng 2600/2000 mV); ghi bảng hiệu chuẩn vào `task.md` §2.2.1.
 - [ ] Điền GVHD vào trang bìa slide `docs/report/VKU_SLIDE_Newbie.pptx`.
@@ -369,3 +408,52 @@ Cập nhật lần cuối: 2026-11-27 (đợt 19: tên đề tài bỏ chữ "s�
 - `python -m mpremote connect COM3 run firmware/bench_device.py` trên ESP32 thật để đo µs một bước luật và RAM.
 - Thí nghiệm khí có nhãn bằng `tools/label_logger.py` để đánh giá luật (không huấn luyện mô hình).
 - Kiểm tra báo động giả do cồn (MQ-2 nhạy chéo theo datasheet) khi thí nghiệm; cân nhắc thêm MQ-135/MQ-5.
+
+### Giám sát so với Google (2026-12-16)
+- [x] `CLAUDE.md` của dự án: luật đối chiếu (mục tiêu < 10 %, ≥ 7 ngày dữ liệu); `tools/google_check.py` ghi `ml/data/google_check.csv`.
+- [x] Lịch tự động `aiot-google-check` (3 giờ/lần, khi app mở và máy thức).
+- [x] Đo lần đầu (3 cặp mỗi loại): nhiệt lệch 23,3 % (CHƯA ĐẠT), mưa 16,7 điểm (CHƯA ĐẠT); ẩm chưa có cặp. 10 giờ mưa đã nhập: lệch TB 7,5 điểm
+      nhưng phần lớn là giờ 0 %, một lần tra, chưa phải kết quả đánh giá.
+- [ ] ⚙ Đưa trạm ra ngoài trời (chỗ râm, tránh mưa) hoặc người dùng quyết định đổi đầu vào mô hình.
+- [ ] Đủ 40 giờ từ ≥ 3 ngày → Học lại hiệu chỉnh.
+- [x] Trạm đưa ra ngoài trời ~22:05 16/12. 22:26 thử YL-83 bằng nước miếng (không mưa thật) → bản ghi mưa giả; khi đánh giá sai số, bỏ số liệu trước lượt chạy mới sau đó.
+- [x] 22:56 16/12, lượt chạy ngoài trời đầu tiên (sau khi tắt 20,9 phút): nhiệt +1/+3/+6h = 26,0/25,5/24,8 so Google 26/25/23 (lệch TB 3,3 %); mưa 0/0/0 so 25/25/0. 3 dòng này ghi đè 3 dòng đo trong nhà cùng giờ trong `google_check.csv`.
+- [ ] 16/12 23h: theo người dùng, giám sát đến khi trạm hết pin; lịch `aiot-google-check` tự tạm dừng khi trạm offline và không có số đo mới suốt 60 phút. Chưa đủ 7 ngày dữ liệu nên chưa đánh giá được mục tiêu < 10 %.
+- [x] 16/12 23:18, theo phản hồi người dùng (0 % dễ hiểu là không mưa): đặt ngưỡng mưa 1,0 → 0,25 mm bằng `/app/data/rain_calib.json` (xoá file = về mặc định). Chọn trên 13 giờ Google của một đêm (MAE 10,5 so với 13,7 ở 1 mm; 0,1 mm: 15,0) — chưa kiểm định; học lại khi đủ ≥ 40 giờ từ ≥ 3 ngày.
+- [x] 17/12 00:00 đo lúc trời mưa thật (YL-83 mức 2): dự báo mưa giờ đó 21 % so Google 35 %. Sửa `google_check.py`: độ ẩm giờ hiện tại giờ cũng điền cho dự báo ghi ngay trong lượt đó.
+- [ ] 17/12: trạm bị vào nước ngoài mưa (vỏ cũ hở nắp + khe 22 mm). Thiết kế vỏ v2 ở `docs/hardware/enclosure/v2_chong_mua/` (hộp kín 162×146×95, nắp gờ úp, mái, lồng cảm biến lá chớp); mới dựng STL, **chưa in, chưa thử nước**.
+- [ ] Vỏ v2: lồng cảm biến thêm khe dốc 15° + ống dẫn 10 mm cho tấm YL-83 (40 × 54 × 1,6 mm, người dùng đo 17/12), mái che nhỏ trên khe; mặt +x bỏ lá chớp. Kiểm tra mô hình: tấm vừa, mưa rơi không lọt qua khe. Chưa in.
+- [ ] Vỏ v2 làm lại thành **một vỏ** (bo trạm có cảm biến hàn sẵn + mạch nguồn chung một khối): `than_vo.stl` 168×146×95 (lá chớp 3 mặt, 15 lỗ đáy, 6 gân kê cao 15 mm, khe tấm mưa dốc 15°), `nap.stl`, `mai.stl`; bỏ hộp kín riêng. Kiểm tra mô hình: vừa bo + linh kiện 45 mm, chỗ mạch nguồn 103×39×30, tấm mưa vừa, mưa không xuyên thẳng. Chưa in, chưa thử nước.
+- [ ] Mạch nguồn đo 100×100×30 → vỏ 2 tầng: nguồn trên gân đáy, bo trên `ke.stl` (đặt lên 4 cột góc, z = 50); thân cao 105, khe tấm mưa dời lên z = 75, 8 hàng lá chớp. Kiểm tra mô hình: các chi tiết không đè nhau, bo còn 5,4 mm tới nắp (linh kiện ≤ 40 mm), mưa không xuyên thẳng. Chưa in.
+- [ ] Vỏ nới tới giới hạn bàn in 18 cm: thân 170×160×125 (lòng 162×152), mái 180×170, kệ z = 57, khe tấm mưa z = 95, 10 hàng lá chớp. Kiểm tra mô hình đạt; tổng ~640 cm3. Chưa in.
+- [ ] Bỏ khe tấm mưa trên thân (người dùng: nhỏ, mưa tạt vào). Thay bằng `gia_mua.stl` bắt 2 vít M3 ngoài mặt +x: khay dốc 15°, tấm lộ trời 39 mm, chụp che đầu chân cắm + lỗ dây Ø10 (miệng quay xuống, gờ nhỏ giọt; nước phải đi ngược lên 9,7 mm). Mô hình: 0/567 tia mưa tới thẳng lỗ dây, không chạm nắp/mái. Chưa in.
+- [x] 17/12: bỏ 15 lỗ đáy thân theo yêu cầu, đáy kín; khí chỉ vào qua lá chớp 3 mặt (~100 cm2).
+- [ ] 17/12: khe thông gió đổi sang khe ngang 4 mm có lá chớp bè ra 8 mm dốc 45° + má 2 đầu (mép lá thấp hơn đáy khe 3 mm), 10 hàng, khe chia đoạn ~20 mm để in bắc cầu được. Thân 178×176×125 (sát bàn in 180). Mô hình: 0/6804 tia mưa chiếu thẳng vào khe. Chưa in.
+- [ ] 17/12: làm mỏng vỏ giữ nguyên kiến trúc (thành 2,4; lá chớp 1,6; đáy/nắp/mái 1,6; kệ dạng khung 2 mm): tổng ~497 cm3 (~5,4 lần nhà cũ). Mô hình: không chi tiết nào đè nhau, kệ tựa 4/4 cột, nhịp bắc cầu ≤ 22 mm, 0/1320 tia mưa chiếu thẳng vào khe. Chưa in, chưa thử nước.
+- [ ] 17/12 11:16: trạm online lại (lượt pin từ 10:26) nhưng BMP280 + BH1750 báo hỏng (`sensor_ok` false, áp suất rỗng) → không có đầu vào nhiệt/ẩm, trạm chỉ dự báo mưa. Người dùng xác nhận BMP280 đã cháy (xem dòng dưới). DHT22 34,1 °C so Google 28 °C lúc 11:00. Đã lưu thêm 10 giờ mưa Google (12:00–21:00), tổng 50 giờ / 2 ngày → chưa học lại hiệu chỉnh.
+- [x] 17/12, theo quyết định người dùng: mục tiêu < 10 % đánh giá theo **lượt pin** (mất số > 10 phút = lượt mới), báo từng lượt + cộng dồn mọi lượt; "đạt" khi cộng dồn < 10 và phủ ≥ 4 ngày khác nhau (thay cho 7 ngày). `google_check.py` thêm cột `run`, tự gán lượt từ số đo theo phút, thêm `--report`. Hiện: nhiệt 5,4 % (2/4 ngày), ẩm 1,6 % (1/4), mưa 8,2 điểm (2/4) → chưa đủ ngày.
+- [x] 17/12 11:28, theo người dùng: BMP280 cháy → bỏ qua lỗi của nó (ghi trong `CLAUDE.md`). Dự báo nhiệt/ẩm dùng nhiệt + ẩm DHT22; áp suất (đầu vào bắt buộc của mô hình) thay bằng trung bình 2021–2025 theo tháng × giờ của dữ liệu huấn luyện (`ml/models/pres_climatology.json`, `tools/make_pres_climatology.py`); lượt thiếu áp suất ở bất kỳ giờ nào thì cả lượt dùng bảng này. Mô hình không huấn luyện lại. Test backend 29/29, ml 29/29. Sau khi build lại backend: có lại 15 mục dự báo; nhiệt +1 h 34,9 °C vì DHT22 đang đo 34 °C (Google 28 °C) → sai số nhiệt sẽ lớn tới khi vỏ che nắng. BH1750 cũng đang rỗng (sky = 0 ban ngày).
+- [x] 17/12 11:50, người dùng duyệt: huấn luyện lại mô hình nhiệt/ẩm **bỏ áp suất, thêm dự báo Open-Meteo phát hành trước 1 ngày** (Previous Runs API; mức thay đổi nhiệt/ẩm, mây, mưa +1/+3/+6 h). Lần thử đầu dùng Historical Forecast API bị **rò rỉ** (Open-Meteo Δ MAE 0,05 °C, mưa F1 = 1) → đã khôi phục mô hình cũ, xoá dữ liệu đó. Dữ liệu mới 03/2024–12/2026 (train → 06/2025, val 07–12/2025, test 2026). So trên cùng test 2026 với mô hình cũ chạy áp suất trung bình (như trạm hiện nay), MAE cũ → mới: nhiệt +1/+3/+6 h 0,345/0,626/0,758 → 0,358/0,634/0,777 (kém 2–4 %); ẩm 2,13/3,87/4,74 → 2,18/3,77/4,48. Ở 10 % giờ đổi mạnh nhất: nhiệt +6 h 1,37 → 1,12, ẩm +6 h 8,19 → 6,44 (≈ −20 %), +1 h gần như không đổi. Đáp án là tái phân tích Open-Meteo, chưa phải số đo trạm. Triển khai bản `fc-*-202612171144`, backend lấy NWP trực tiếp (đệm 30 phút, mất mạng → coi như không đổi). Test backend 30/30 (thêm test Open-Meteo báo lạnh đi 5 °C → dự báo +6 h thấp hơn), ml 29/29. GRU chưa chạy lại (`--no-gru`), `docs/report/results_forecast.md` sinh lại không có dòng GRU.
+- [x] 17/12 12:05, theo người dùng: Telegram bật (bot `@vku_aiot_station_bot`, token + chat ID trong `.env`, git bỏ qua). Tin tóm tắt dự báo đổi từ 06:00 mỗi ngày sang **3 giờ/lần** (00, 03, …, 21 giờ VN; `SUMMARY_EVERY_H`, 24 = về như cũ); tin ghi giờ gửi, có cả dòng chỉ có mưa khi trạm không gửi số. Test backend 31/31.
+- [x] 17/12 12:25, luật của người dùng: báo Telegram khi trạm **mất kết nối** (tin mới: giờ nhận số lần cuối + lý do, không còn từ kỹ thuật) và khi **có lại kết nối** (mới: cảnh báo `device_online`, kèm số phút đã mất; đóng cảnh báo mất kết nối đang mở). Tóm tắt 3 giờ/lần đổi định dạng: dòng "Bây giờ" (nhiệt, ẩm, có mưa), dự báo theo giờ đồng hồ, dấu phẩy, ghi chú nhiệt trong vỏ. Test backend 32/32.
+
+### 2026-12-17 13:50 — Nút "Gửi thời tiết qua Telegram"
+- Dashboard → Thiết bị → Điều khiển thiết bị: thêm nút 📨 gửi ngay tin thời tiết (số đo hiện tại + dự báo 1/3/6 giờ, cùng mẫu tin 3 giờ/lần).
+- Backend: `POST /api/notify/weather/{device_id}` (cần đăng nhập; 503 khi chưa cấu hình Telegram, 502 khi Telegram không nhận).
+- Test backend 33/33, dashboard 9/9; đã build lại backend + dashboard, gửi thử thật: Telegram trả ok.
+
+### 2026-12-17 13:55 — Link công khai cho thầy (luật mới)
+- Link `https://connect-heroes-make-particles.trycloudflare.com/` (cloudflared quick tunnel → 127.0.0.1:8502 → container `vku-aiot-guest`).
+- Container guest trước đó chạy ảnh cũ (tạo tay lúc 13:34, trước khi có nút Telegram). Đã đưa vào `docker-compose.yml` thành service `guest` và build lại: link đã có nút "📨 Gửi thời tiết qua Telegram" (khách phải đăng nhập mới bấm được).
+- Luật ghi vào CLAUDE.md: mỗi lần sửa phải `docker compose up -d --build dashboard guest` (hoặc backend) và mở link kiểm tra.
+
+### 2026-12-17 13:55 — Lưu bằng chứng giám sát (ảnh + số liệu)
+- `tools/evidence.py` (new / add / check / note): mỗi lượt kiểm tra một thư mục `docs/evidence/google_check/<YYYY-MM-DD_HHMM>/` với ảnh chụp Google + dashboard, `google.json`, `check.txt`, `station.json`; mục lục `INDEX.md`.
+- Lịch `aiot-google-check` và CLAUDE.md (bước 6) đã thêm việc lưu bằng chứng bắt buộc.
+- Lượt thử 13:52: Google 13:00 28 °C, ẩm 72 %, mưa 0 %. Nhập thêm mưa 23:00 (15 %) và 00:00 18/12 (5 %), các giờ 13–22 đã nhập ở lượt 12:28.
+  Cộng dồn: nhiệt 11,34 % CHƯA ĐẠT (n=12, 2 ngày; lượt pin hiện tại 17,2 % do DHT22 trong vỏ nóng ~34 °C so với Google 28 °C); ẩm 4,87 % (1/4 ngày); mưa 9,56 điểm (2/4 ngày).
+
+### 2026-12-17 14:00 — Trang "Bằng chứng" trên dashboard và link công khai
+- Dashboard thêm trang **Bằng chứng** (`?page=evidence`): bảng tóm tắt sai số cộng dồn mọi lượt, chọn lượt để xem 5 ảnh chụp, `check.txt`, bảng số Google, nút tải các file JSON.
+- `docker-compose.yml`: gắn `./docs/evidence/google_check` (chỉ đọc) vào `dashboard` và `guest`, nên lượt kiểm tra mới hiện ngay, không cần build lại.
+- Test dashboard 11/11 (thêm test trang Bằng chứng). Đã build lại dashboard + guest; mở link công khai thấy đủ 5 ảnh của lượt 13:52.

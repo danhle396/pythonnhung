@@ -301,6 +301,17 @@ def run_forecast(device_id: str, user: str = Depends(require_user)):
     return rt().forecast.run_once(device_id)
 
 
+@router.post("/notify/weather/{device_id}", tags=["forecast"])
+def notify_weather(device_id: str, user: str = Depends(require_user)):
+    """Gửi ngay tin thời tiết (số đo hiện tại + dự báo) qua Telegram."""
+    if not rt().notifier.telegram_enabled:
+        raise HTTPException(503, "Chưa cấu hình Telegram (TELEGRAM_TOKEN, TELEGRAM_CHAT_ID trong .env)")
+    out = rt().forecast.send_weather_now(device_id)
+    if not out["sent"]:
+        raise HTTPException(502, "Telegram không nhận tin, xem log backend")
+    return out
+
+
 @router.post("/rain/google", tags=["forecast"])
 def add_google_rain(body: GoogleRainIn, user: str = Depends(require_user)):
     """Nhập xác suất mưa Google tra trên Google Search (miễn phí) để so sánh và học hiệu chỉnh ensemble."""

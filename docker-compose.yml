@@ -78,9 +78,28 @@ services:
       API_URL: http://backend:8000
       DASHBOARD_USER: ${ADMIN_USER:-admin}
       DASHBOARD_PASS: ${ADMIN_PASS:-admin123}
+    volumes: ["./docs/evidence/google_check:/app/docs/evidence/google_check:ro"]  # trang Bằng chứng, cập nhật ngay
     depends_on:
       backend: {condition: service_healthy}
     ports: ["${DASHBOARD_HOST_PORT:-8501}:8501"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+
+  # Bản cho khách (link Cloudflare -> QR cho thầy quét): cùng code với dashboard, KHÔNG tự đăng nhập admin.
+  # cloudflared chạy ngoài Docker: cloudflared tunnel --url http://127.0.0.1:8502
+  guest:
+    build: {context: ., dockerfile: dashboard/Dockerfile}
+    container_name: vku-aiot-guest
+    restart: unless-stopped
+    environment:
+      API_URL: http://backend:8000
+    volumes: ["./docs/evidence/google_check:/app/docs/evidence/google_check:ro"]
+    depends_on:
+      backend: {condition: service_healthy}
+    ports: ["127.0.0.1:8502:8501"]
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8501/_stcore/health', timeout=4)"]
       interval: 20s

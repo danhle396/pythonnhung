@@ -60,7 +60,7 @@ def live_app(tmp_path, monkeypatch, broker):
     monkeypatch.setenv("MQTT_USER", "")
     monkeypatch.setenv("SCHEDULER_ENABLED", "false")
     monkeypatch.setenv("TELEGRAM_TOKEN", "")
-    monkeypatch.setenv("USE_OPEN_METEO", "false")
+    monkeypatch.setenv("USE_STATION_INPUT", "false")
     from app.core.config import get_settings
     get_settings.cache_clear()
     from app.db import session

@@ -37,6 +37,19 @@ def insert_ignore(session, table, rows):
     return len(res.fetchall())
 
 
+def rain_level_from_mv(mv: int | None, s: Settings) -> int | None:
+    """Mức mưa 0–3 từ điện áp YL-83 (mV) theo ngưỡng của máy chủ; rain_level board gửi lên không được dùng."""
+    if mv is None:
+        return None
+    if mv >= s.rain_mv_dry:
+        return 0
+    if mv >= s.rain_mv_drizzle:
+        return 1
+    if mv >= s.rain_mv_moderate:
+        return 2
+    return 3
+
+
 class Deduper:
 
     def __init__(self, maxlen=20000):
@@ -137,7 +150,12 @@ class MqttService:
                     self.stats["duplicates"] += 1
                     return None
                 row = {k: getattr(t, k, None) for k in TELEMETRY_COLS}
-                row["extra"] = t.extra_fields() or None
+                extra = t.extra_fields()
+                level = rain_level_from_mv(t.rain_raw, self.s)
+                if t.rain_level is not None and t.rain_level != level:
+                    extra["rain_level_board"] = t.rain_level  # mức do firmware tự quy đổi, giữ để đối chiếu
+                row["rain_level"] = level
+                row["extra"] = extra or None
                 row["received_at"] = dt.datetime.now(dt.timezone.utc)
                 return row
             if kind == "alert":

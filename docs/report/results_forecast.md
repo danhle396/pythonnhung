@@ -1,6 +1,6 @@
 # Kết quả dự báo thời tiết (tập test 2025)
 
-Dữ liệu: Open-Meteo theo giờ tại VKU. Train 2021-01-02 → 2023-12-31, val 2024, test 2025-01-01 → 2025-12-31. 56 feature.
+Dữ liệu: Open-Meteo theo giờ tại VKU. Train 2024-03-02 → 2025-06-30, val 2024, test 2026-01-01 → 2026-12-16. 55 feature.
 
 Thư viện: Holt-Winters — statsmodels; Ridge, Logistic — scikit-learn; GBDT — LightGBM; GRU — PyTorch. Độ đo — scikit-learn.
 
@@ -8,45 +8,44 @@ Thư viện: Holt-Winters — statsmodels; Ridge, Logistic — scikit-learn; GBD
 
 | Mô hình        | temp_1h           | temp_3h           | temp_6h           | hum_1h            | hum_3h            | hum_6h            |
 | -------------- | ----------------- | ----------------- | ----------------- | ----------------- | ----------------- | ----------------- |
-| Persistence    | 0.593 (0.831)     | 1.559 (2.107)     | 2.759 (3.496)     | 2.968 (4.256)     | 7.541 (10.253)    | 13.210 (16.681)   |
-| Seasonal naive | 0.994 (1.387)     | 0.993 (1.387)     | 0.992 (1.386)     | 4.919 (6.877)     | 4.923 (6.883)     | 4.930 (6.903)     |
-| Holt-Winters   | 0.369 (0.530)     | 0.796 (1.085)     | 1.221 (1.602)     | 2.206 (3.097)     | 4.547 (6.109)     | 6.682 (8.640)     |
-| Ridge          | 0.348 (0.490)     | 0.690 (0.912)     | 0.837 (1.109)     | 2.045 (2.846)     | 3.822 (5.070)     | 4.515 (5.908)     |
-| GBDT           | **0.299 (0.442)** | 0.538 (0.757)     | **0.688 (0.947)** | **1.870 (2.664)** | 3.242 (4.449)     | **3.954 (5.380)** |
-| GRU (PyTorch)  | 0.306 (0.447)     | **0.536 (0.746)** | 0.697 (0.950)     | 1.894 (2.674)     | **3.240 (4.425)** | 4.075 (5.458)     |
+| Persistence    | 0.677 (0.947)     | 1.735 (2.321)     | 2.992 (3.763)     | 3.399 (4.913)     | 8.509 (11.474)    | 14.589 (18.271)   |
+| Seasonal naive | 0.966 (1.374)     | 0.965 (1.373)     | 0.965 (1.373)     | 5.368 (7.830)     | 5.366 (7.829)     | 5.369 (7.830)     |
+| Open-Meteo Δ   | 0.432 (0.714)     | 0.731 (1.117)     | 0.873 (1.257)     | 2.775 (4.399)     | 4.716 (6.935)     | 5.552 (7.903)     |
+| Holt-Winters   | 0.452 (0.665)     | 0.948 (1.278)     | 1.422 (1.829)     | 2.617 (3.792)     | 5.228 (7.000)     | 7.518 (9.590)     |
+| Ridge          | 0.389 (0.588)     | 0.702 (0.989)     | 0.791 (1.090)     | 2.346 (3.412)     | 4.102 (5.622)     | 4.633 (6.297)     |
+| GBDT           | **0.358 (0.556)** | **0.634 (0.921)** | **0.777 (1.066)** | **2.186 (3.290)** | **3.773 (5.406)** | **4.481 (6.267)** |
 
 ## Dự báo mưa — F1 / ROC-AUC / Brier (ngưỡng chọn trên val)
 
 | Mô hình     | rain_1h               | rain_3h               | rain_6h               |
 | ----------- | --------------------- | --------------------- | --------------------- |
-| Persistence | 0.826 / 0.865 / 0.124 | 0.783 / 0.813 / 0.178 | 0.723 / 0.766 / 0.254 |
-| Logistic    | 0.828 / 0.931 / 0.096 | 0.827 / 0.915 / 0.115 | 0.839 / 0.901 / 0.127 |
-| GBDT        | 0.830 / 0.939 / 0.092 | 0.833 / 0.926 / 0.107 | 0.851 / 0.913 / 0.118 |
+| Persistence | 0.802 / 0.856 / 0.123 | 0.756 / 0.799 / 0.177 | 0.698 / 0.756 / 0.247 |
+| Logistic    | 0.806 / 0.931 / 0.093 | 0.806 / 0.921 / 0.110 | 0.837 / 0.913 / 0.120 |
+| GBDT        | 0.806 / 0.940 / 0.088 | 0.845 / 0.935 / 0.098 | 0.859 / 0.929 / 0.105 |
 
 ## Thời gian huấn luyện GBDT (giây) / số cây
 
-- temp_1h: 0.4s, 261 cây, suy luận 1.7 µs/mẫu
-- temp_3h: 0.6s, 457 cây, suy luận 3.9 µs/mẫu
-- temp_6h: 0.7s, 333 cây, suy luận 2.3 µs/mẫu
-- hum_1h: 0.5s, 311 cây, suy luận 2.4 µs/mẫu
-- hum_3h: 0.8s, 309 cây, suy luận 2.8 µs/mẫu
-- hum_6h: 0.6s, 198 cây, suy luận 1.8 µs/mẫu
-- rain_1h: GBDT 0.4s (280 cây), Logistic 0.7s
-- rain_3h: GBDT 0.4s (266 cây), Logistic 1.0s
-- rain_6h: GBDT 0.3s (202 cây), Logistic 0.8s
-- GRU (PyTorch, 6 đầu ra chung): 24s
+- temp_1h: 0.3s, 228 cây, suy luận 1.2 µs/mẫu
+- temp_3h: 0.2s, 229 cây, suy luận 1.3 µs/mẫu
+- temp_6h: 0.2s, 160 cây, suy luận 0.9 µs/mẫu
+- hum_1h: 0.2s, 175 cây, suy luận 1.4 µs/mẫu
+- hum_3h: 0.3s, 271 cây, suy luận 1.6 µs/mẫu
+- hum_6h: 0.2s, 150 cây, suy luận 0.9 µs/mẫu
+- rain_1h: GBDT 0.2s (152 cây), Logistic 0.3s
+- rain_3h: GBDT 0.2s (177 cây), Logistic 0.3s
+- rain_6h: GBDT 0.1s (153 cây), Logistic 0.4s
 
 ## Mức quan trọng feature (temp_1h, GBDT)
 
-| Feature          | Gain (chuẩn hoá) |     | Feature          | Permutation ΔMAE |
-| ---------------- | ---------------- | --- | ---------------- | ---------------- |
-| hour_sin         | 0.373            |     | hour_sin         | 0.2235           |
-| temp_d1          | 0.085            |     | cos_zenith       | 0.1020           |
-| cos_zenith       | 0.072            |     | temp_d1          | 0.0653           |
-| pres_d3          | 0.072            |     | hour_cos         | 0.0260           |
-| hours_since_rain | 0.048            |     | temp_mean24      | 0.0182           |
-| pres_trend3      | 0.039            |     | hours_since_rain | 0.0099           |
-| sky_mean3        | 0.028            |     | pres_d3          | 0.0074           |
-| temp_mean24      | 0.028            |     | temp             | 0.0068           |
-| hour_cos         | 0.024            |     | pres_d1          | 0.0058           |
-| temp             | 0.021            |     | sky_mean3        | 0.0056           |
+| Feature    | Gain (chuẩn hoá) |     | Feature    | Permutation ΔMAE |
+| ---------- | ---------------- | --- | ---------- | ---------------- |
+| nwp_dT3    | 0.571            |     | nwp_dT3    | 0.1480           |
+| nwp_dH3    | 0.072            |     | cos_zenith | 0.0687           |
+| nwp_dT1    | 0.066            |     | temp_d1    | 0.0478           |
+| hour_sin   | 0.048            |     | hour_sin   | 0.0474           |
+| cos_zenith | 0.036            |     | nwp_dT1    | 0.0434           |
+| temp_d1    | 0.019            |     | temp       | 0.0113           |
+| temp       | 0.015            |     | hour_cos   | 0.0058           |
+| nwp_dT6    | 0.011            |     | sky        | 0.0040           |
+| sky_d1     | 0.009            |     | sky_mean3  | 0.0038           |
+| dpd        | 0.008            |     | hum_d1     | 0.0031           |

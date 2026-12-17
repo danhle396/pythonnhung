@@ -62,8 +62,8 @@ Model mới chỉ được thăng cấp trong `ml/models/registry.json` khi tố
 ## Kiểm thử
 ```bash
 cd ml && pytest -q                    # 29 test: feature, luật edge ≡ firmware, Holt-Winters ≡ statsmodels, ensemble mưa
-cd backend && pytest -q tests         # 24 test API, ingest, cảnh báo, forecast (mưa ensemble, học theo số Google), integration với Mosquitto thật
-pytest -q firmware/tests              # 32 test firmware MicroPython chạy trên PC (logic, driver, toàn luồng, mpy-cross)
+cd backend && pytest -q tests         # 27 test API, ingest, cảnh báo, forecast (mưa ensemble, học theo số Google), integration với Mosquitto thật
+pytest -q firmware/tests              # 34 test firmware MicroPython chạy trên PC (logic, driver, toàn luồng, mpy-cross)
 pytest -q dashboard/tests             # 9 test: 6 trang dashboard + ack + gửi cấu hình + khung mưa so với Google (API giả)
 python tools/load_test.py --devices 50 --duration 60 --api http://localhost:8000
 ```
@@ -90,7 +90,7 @@ nhãn ghi bởi `tools/label_logger.py`.
 - Sơ đồ (draw.io, 3 trang: sơ đồ khối · CSDL · luồng cảnh báo): `docs/architecture/system_block_diagram.drawio` ·
   giải thích: `docs/architecture/diagrams.md`
 - Toàn dự án theo mô hình Input – Xử lý – Output: `docs/architecture/ipo.md` · Firmware: `firmware/README.md`
-- **Slide**: `docs/report/VKU_SLIDE_Newbie.pptx`
+- **Slide**: `docs/report/VKU_SLIDE_Newbie_v2.pptx` (bản mới nhất; `VKU_SLIDE_Newbie.pptx` là bản 2026-11-27)
 
 ### Sinh lại sơ đồ
 Mọi sơ đồ là file draw.io, ảnh PNG nằm cạnh file `.drawio` (slide 4–6 dùng các ảnh này).

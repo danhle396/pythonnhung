@@ -54,22 +54,20 @@ class GasTrend:
 
 class Mq2FaultDetector:
 
+    # Không còn lỗi "đứng yên": không khí sạch thì MQ-2 nằm ở đáy ADC (≈ 142 mV) và không đổi hàng giờ — đó là
+    # trạng thái bình thường, không phải hỏng. Chỉ báo lỗi khi mất tín hiệu (< 5 mV) hoặc bão hoà (> 3250 mV).
+    # FAULT_STUCK giữ lại để payload/backend cũ vẫn hiểu mã số.
     def __init__(self):
-        self.last = -1.0
-        self.same = self.low = self.high = 0
+        self.low = self.high = 0
         self.fault = FAULT_NONE
 
     def update(self, mv):
-        self.same = self.same + 1 if (self.last >= 0 and abs(mv - self.last) < 0.5) else 0
-        self.last = mv
         self.low = self.low + 1 if mv < 5.0 else 0
         self.high = self.high + 1 if mv > 3250.0 else 0
         if self.low >= 5:
             self.fault = FAULT_DISCONNECTED
         elif self.high >= 5:
             self.fault = FAULT_SATURATED
-        elif self.same >= 300:
-            self.fault = FAULT_STUCK
         else:
             self.fault = FAULT_NONE
         return self.fault

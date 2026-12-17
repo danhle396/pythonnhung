@@ -9,15 +9,17 @@
 > **Tên tiếng Anh:** An AIoT Station for Environment Monitoring, Short-Term Weather Forecasts, and Warnings of Flammable Gas and Smoke by Danger Level, Using Edge–Cloud AI on ESP32 and MQTT.
 > **Sinh viên thực hiện:** Lê Thành Danh (23CE010), Nguyễn Bá Thiện (23CE076).
 
-> **TRẠNG THÁI (2026-11-27): Phase 1 (phần mềm + ML) ✅ | 1.7 Mưa miễn phí ⚠️ chờ số Google nhập tay | 2.2 Phần cứng ⚠️ trạm chạy thật trong nhà | 2.5–2.6 Đo đạc hiện trường ❌ Chưa bắt đầu**
+> **TRẠNG THÁI (2026-12-16): Phase 1 (phần mềm + ML) ✅ | 1.7 Mưa miễn phí ⚠️ chờ số Google nhập tay | 2.2 Phần cứng ⚠️ trạm chạy thật trong nhà | 2.5–2.6 Đo đạc hiện trường ❌ Chưa bắt đầu**
 > - Dự báo: MAE T 1h **0,299 °C** (target < 1,0) | MAE H 1h **1,870 %RH** (target < 5) | F1 mưa 3h **0,833** (target > 0,75) | Mưa lệch Google: chưa đo (target ≤ 10 điểm; 5 giờ đo thử lệch TB 12)
-> - Test: **94 pass** (ml 29 · backend 24 · firmware 32 · dashboard 9) | Docker: 4 container healthy (lần build gần nhất trước đợt 9) | Trạm thật: gửi dữ liệu vào DB từ 2026-11-12
-> - Edge: **luật 4 cấp** ✅ (không dùng mô hình AI cho khí — bỏ 2026-11-27) | MQ-2 ✅ đo được | YL-83 ✅ ngưỡng tạm 2600/2000 mV
-> - ⚠️ Chưa có thí nghiệm khí có nhãn → chưa có bảng Recall / báo động giả của luật; firmware 2.1.0 (bỏ mô hình khí) **chưa nạp** lên board
-> - ⚠️ Firmware `TELEMETRY_PERIOD_MS = 5000` + ngưỡng YL-83 mới **chưa nạp** lên board; cấp nguồn USB làm board reset khi bật Wi-Fi
-> - Sơ đồ khối (drawio trang 1) khớp code: mưa = ensemble hiệu chỉnh theo Google + YL-83, trạm gửi QoS 0 + seq, ESP32 chỉ chạy luật, ô ml chỉ còn mô hình dự báo → đã thay ảnh ở slide 4 (`VKU_SLIDE_Newbie.pptx`)
-> - Tài liệu nộp: slide `VKU_SLIDE_Newbie.pptx` (trang 7–9 là ảnh chụp bảng gốc từ bài báo); báo cáo `bao_cao.md/.docx` **đã xoá** (người dùng, 2026-11-27)
-> - **Bước tiếp theo NGAY:** `docker compose up -d --build backend dashboard` (~5 phút) → trang Dự báo nhập số Google 2–3 lần/ngày tới ≥ 40 giờ → bấm **Học lại hiệu chỉnh**
+> - Test: **99 pass** (ml 29 · backend 27 · firmware 34 · dashboard 9) | Docker: build lại backend + dashboard 2026-12-16, healthy | Trạm thật: gửi dữ liệu vào DB từ 2026-11-12; trên mạch in 1 lớp + sạc dự phòng từ 2026-12-16
+> - Edge: **luật 4 cấp** ✅ (không dùng mô hình AI cho khí — bỏ 2026-11-27) | MQ-2 ✅ đo được | YL-83: **máy chủ tự tính `rain_level` từ `rain_raw`** (ngưỡng `RAIN_MV_*` 3100/2600/2000 mV, đổi không cần nạp board); khô đo được 3134 mV
+> - ⚠️ Chưa có thí nghiệm khí có nhãn → chưa có bảng Recall / báo động giả của luật
+> - Firmware **2.1.1** **đã nạp** 2026-12-16 (sửa MQTT tự ngắt mỗi 22–23 s; MQ-2 đứng yên trong không khí sạch không còn là lỗi), `TELEMETRY_PERIOD_MS = 5000`; cấp USB máy tính thì sụt nguồn khi bật Wi-Fi (mất cả cổng COM) → chạy bằng sạc dự phòng, ổn
+> - Sơ đồ khối (drawio trang 1) khớp code: mưa = ensemble hiệu chỉnh theo Google + YL-83, trạm gửi QoS 0 + seq, ESP32 chỉ chạy luật, ô ml chỉ còn mô hình dự báo, đầu vào dự báo = số đo trạm → ảnh mới ở slide 4 (`VKU_SLIDE_Newbie_v2.pptx`)
+> - Tài liệu nộp: slide `VKU_SLIDE_Newbie_v2.pptx` (bản mới nhất; bản cũ giữ nguyên) (trang 7–9 là ảnh chụp bảng gốc từ bài báo); báo cáo `bao_cao.md/.docx` **đã xoá** (người dùng, 2026-11-27)
+> - **Dự báo nhiệt/ẩm: đầu vào = số đo trạm** (lượt chạy liên tục hiện tại, trung bình theo giờ) từ 2026-12-16; mô hình vẫn học trên Open-Meteo 2021–2025. Không còn dùng 4 ngày Open-Meteo
+> - **Giám sát so với Google (luật ở `CLAUDE.md`)**: trạm đã ra ngoài trời, lượt chạy mới từ 22:52 16/12. Đo 22:56 (3 cặp): nhiệt lệch 3,3 %, mưa 16,7 điểm; ẩm chưa có cặp; chưa đủ 7 ngày nên chưa kết luận. Số mưa Google: 20 bản ghi (nhiều giờ trùng), lệch TB 10 điểm. Lịch `aiot-google-check` chạy 3 giờ/lần, tự dừng khi trạm offline và không có số đo mới suốt 60 phút (coi là hết pin)
+> - **Bước tiếp theo NGAY:** trang Dự báo nhập số Google 2–3 lần/ngày tới ≥ 40 giờ → bấm **Học lại hiệu chỉnh**
 
 **Cách cập nhật file này (sau MỖI lần thay đổi):** (1) sửa khối **TRẠNG THÁI** ở trên — ngày, số liệu, số test, cảnh báo, bước
 tiếp theo; (2) đánh dấu `[x]` / sửa mô tả mục liên quan cho khớp code; (3) ghi một đợt mới trong `PROGRESS.md` (nhật ký + CÒN LẠI);
@@ -35,14 +37,14 @@ cứng/người làm · ~~gạch ngang~~ đã bỏ khỏi đề tài (có lý do
 
 **Đối tượng xử lý:**
 - **Type 1** (đo tại trạm, xử lý ở edge ESP32): DHT22 (T, RH), BMP280 (P, T phụ), BH1750 (lux), YL-83 (mức mưa 0–3), MQ-2 (Rs/R0, ppm)
-- **Type 2** (nguồn ngoài, xử lý ở cloud): Open-Meteo Archive 2021–2025 (huấn luyện), quan trắc Open-Meteo 4 ngày gần nhất (đầu vào dự báo), Open-Meteo Ensemble ECMWF + GFS + ICON (xác suất mưa), số Google nhập tay (hiệu chỉnh mưa)
+- **Type 2** (nguồn ngoài, xử lý ở cloud): Open-Meteo Archive 2021–2025 (huấn luyện), Open-Meteo Ensemble ECMWF + GFS + ICON (xác suất mưa), số Google nhập tay (hiệu chỉnh mưa)
 
 **Pipeline:**
 ```
 Cảm biến → Lọc median/EWMA → ppm, độ dốc ppm, nhiệt tăng → Luật 4 cấp (hysteresis, debounce)
                                 → max(luật, lệnh escalate từ cloud) → Còi/LED/TFT + MQTT alert
 MQTT telemetry → Ingest (Pydantic) → TimescaleDB → API/WS → Dashboard, Telegram/Email
-Open-Meteo 4 ngày → 56 feature → LightGBM (T, H 1/3/6 h) ─────────────────┐
+Số đo trạm (lượt chạy) → 56 feature → LightGBM (T, H 1/3/6 h) ──────────┐
 Open-Meteo Ensemble → tỉ lệ phương án ≥ θ mm → hiệu chỉnh theo Google ─┐  │→ forecasts + MQTT forecast → TFT/dashboard
                                          YL-83 đang mưa → + ≤ 10 điểm ─┴──┘
 ```
@@ -74,7 +76,7 @@ Open-Meteo Ensemble → tỉ lệ phương án ≥ θ mm → hiệu chỉnh theo
 > 1. **Sơ đồ draw.io:** so từng ô/mũi tên của `system_block_diagram.drawio` (trang 1 sơ đồ khối, 2 CSDL, 3 luồng cảnh báo)
 >    và `wiring.drawio` với code hiện tại; chỗ nào thay đổi thì **vẽ lại** — sửa trực tiếp ô trong file (người dùng có chỉnh
 >    tay, không sinh lại cả trang) → xuất PNG `tools/render_drawio.py` → mở ảnh kiểm tra chữ không tràn ô.
-> 2. **Slide `VKU_SLIDE_Newbie.pptx`:** thay ảnh (trang 4 = `system_block_diagram-1.png`, trang 5–6 = `wiring-1/2.png`) và sửa chữ
+> 2. **Slide (bản mới nhất `VKU_SLIDE_Newbie_v2.pptx`, không ghi đè bản cũ):** thay ảnh (trang 4 = `system_block_diagram-1.png`, trang 5–6 = `wiring-1/2.png`) và sửa chữ
 >    trên slide cho khớp; kiểm tra ảnh trong slide trùng với PNG mới nhất.
 > 3. **Tài liệu:** `README.md`, `docs/architecture/*.md`, `firmware/README.md`, `task.md` (TRẠNG THÁI + mục liên quan),
 >    `PROGRESS.md` (đợt mới).
@@ -89,17 +91,17 @@ Open-Meteo Ensemble → tỉ lệ phương án ≥ θ mm → hiệu chỉnh theo
 > | API REST/WS (`backend/app/api/`)                | `dashboard/app.py` + `dashboard/tests/` (fixture), `task.md` §2.2.6, `README.md`                                                                                                            |
 > | Target / feature / model ML                     | `ml/configs/*.json`, `ml/src/features.py`, `ml/models/registry.json`, `docs/report/results_*.md`, forecast service, dashboard, `task.md` §1.3–1.7, slide |
 > | Kiến trúc / luồng xử lý                         | `docs/architecture/system_block_diagram.drawio`, `ipo.md`, `diagrams.md`, `sequences.md`, xuất PNG `tools/render_drawio.py` → `system_block_diagram-N.png`, `task.md` Pipeline + §2.1, **slide 4** (thay ảnh + chữ)                                   |
-> | Ảnh sơ đồ PNG bất kỳ                            | slide `VKU_SLIDE_Newbie.pptx` (trang 4: sơ đồ khối; trang 5–6: đấu dây) phải dùng đúng ảnh mới                                                                                              |
+> | Ảnh sơ đồ PNG bất kỳ                            | slide `VKU_SLIDE_Newbie_v2.pptx` (trang 4: sơ đồ khối; trang 5–6: đấu dây) phải dùng đúng ảnh mới                                                                                              |
 > | Số lượng test                                   | `README.md` (mục Kiểm thử), `PROGRESS.md`, `task.md` TRẠNG THÁI + §2.3                                                                                     |
 > | KPI / số liệu kết quả                           | `task.md` TRẠNG THÁI + Metrics Mục Tiêu, `README.md`, slide                                                                                                                               |
 > | Xoá / đổi tên tính năng, file, module           | `grep` toàn repo tìm tham chiếu cũ (code, test, tài liệu, sơ đồ, slide) và xoá hết; bảng CSDL bị bỏ phải có migration `drop`                                                                                 |
 >
 > Lệnh kiểm tra trước khi kết thúc (Windows: đặt `PYTHONUTF8=1`):
 > ```bash
-> cd ml && pytest -q && cd ..            # 31 test
-> cd backend && pytest -q tests && cd .. # 24 test
-> pytest -q firmware/tests               # 33 test
-> pytest -q dashboard/tests              # 9 test   → tổng 97
+> cd ml && pytest -q && cd ..            # 29 test
+> cd backend && pytest -q tests && cd .. # 27 test
+> pytest -q firmware/tests               # 34 test
+> pytest -q dashboard/tests              # 9 test   → tổng 99
 > ```
 
 ---
@@ -130,11 +132,11 @@ docker compose up -d --build
 
 ### 1.2 Chuẩn bị Dữ liệu
 
-> **Chiến lược:** Huấn luyện và dự báo hoàn toàn từ Open-Meteo (tái phân tích thật tại toạ độ trạm). Trạm ở mặt đất, chủ yếu trong nhà, chỉ đặt ngoài trời một đêm để đối chiếu → số đo trạm **không** dùng làm đầu vào/huấn luyện dự báo. Dữ liệu khí chỉ lấy từ thí nghiệm đo thật có gán nhãn. Không dùng dữ liệu mô phỏng (Nguyên tắc 2). Mọi nguồn **miễn phí, không cần khoá API**.
+> **Chiến lược:** Huấn luyện trên Open-Meteo 2021–2025 (tái phân tích thật tại toạ độ trạm) vì trạm chưa có đủ lịch sử (12 giờ tới 2026-12-16). **Đầu vào dự báo là số đo thật của trạm** (từ 2026-12-16): lượt chạy liên tục hiện tại, trung bình theo giờ; trạm đặt ở nhà trọ cách VKU ≈ 2 km (cùng ô lưới Open-Meteo). Dữ liệu khí chỉ lấy từ thí nghiệm đo thật có gán nhãn. Không dùng dữ liệu mô phỏng (Nguyên tắc 2). Mọi nguồn **miễn phí, không cần khoá API**.
 
 > **Trạng thái (2026-11-19): ⚠️ dữ liệu thời tiết đủ, dữ liệu khí chưa có**
 > - ✅ Open-Meteo Archive 2021–2025 (43 824 giờ): DONE
-> - ✅ Open-Meteo quan trắc 4 ngày gần nhất + Ensemble: lấy tự động mỗi 10 phút
+> - ✅ Số đo trạm (lượt chạy hiện tại) + Open-Meteo Ensemble: lấy tự động mỗi 10 phút
 > - ✅ Telemetry trạm thật: vào DB từ 2026-11-12 (trong nhà, chỉ để đối chiếu)
 > - ⚠️ Số Google nhập tay: 0 / 40 giờ
 > - ❌ Thí nghiệm khí/khói có gán nhãn (để đánh giá luật): chưa thu
@@ -147,8 +149,8 @@ docker compose up -d --build
   - `python -m aiot_ml.fetch_open_meteo` → `ml/data/external/vku_hourly_2021_2025.csv`
   - 43 824 giờ, 15.975 / 108.253, `Asia/Ho_Chi_Minh`; chỉ dùng biến trạm cũng đo được
   - Bản chất: mô hình lưới (ECMWF IFS ô ≈ 9 km, tâm ô cách VKU ≈ 4 km), **không** phải số đo tại VKU — License: CC BY 4.0
-- [x] **Open-Meteo quan trắc gần nhất** ⭐⭐⭐ ✅ ACTIVE (đầu vào dự báo)
-  - Forecast service lấy 4 ngày gần nhất (chỉ các giờ đã qua) mỗi 10 phút; lỗi mạng → bỏ qua lượt (`source: unavailable`)
+- [x] ~~Open-Meteo quan trắc 4 ngày gần nhất~~ — **bỏ 2026-12-16**, thay bằng số đo trạm (lượt chạy liên tục hiện tại) làm đầu vào dự báo
+  - Trạm im lặng > 15 phút (hết pin) và không có ensemble → bỏ lượt (`source: unavailable`)
 - [x] **Open-Meteo Ensemble API** ⭐⭐⭐ ✅ ACTIVE (xác suất mưa)
   - `https://ensemble-api.open-meteo.com/v1/ensemble`, `models=ecmwf_ifs025,gfs025,icon_seamless`
   - ECMWF 51 + GFS 31 + ICON 40 = 122 phương án, lượng mưa từng giờ, 3 ngày tới
@@ -176,7 +178,7 @@ docker compose up -d --build
 
 **Nguồn đang THỰC SỰ được sử dụng:**
 ```
-Dự báo T/H (LightGBM): Open-Meteo Archive 2021–2025 (huấn luyện) + quan trắc Open-Meteo 4 ngày (suy luận)
+Dự báo T/H (LightGBM): Open-Meteo Archive 2021–2025 (huấn luyện) + số đo trạm, lượt chạy hiện tại (suy luận)
 Xác suất mưa:          Open-Meteo Ensemble 122 phương án + hiệu chỉnh (số Google nhập tay) + YL-83 của trạm
 Cảnh báo khí (edge):   số đo MQ-2 trực tiếp, luật ngưỡng (chưa có model)
 ```
@@ -305,7 +307,7 @@ python -m aiot_ml.train_forecast    # ghi registry + experiments.csv, chỉ thă
 
   MET Norway và các mô hình JMA/KMA/CMA không có xác suất mưa ở VKU. Chạy thật: lấy được 51 + 31 + 40 phương án; mặc định 65/64/63/65/70 %.
 - [x] Backend: bảng `google_rain_obs`, `POST/GET /api/rain/google`, `POST /api/rain/calibrate`; forecast lưu `rain_prob` (hiển thị), `rain_ens`, `rain_ml`; MQTT `forecast` có `rain_source` (`ensemble`/`lightgbm`); không có ensemble → LightGBM; không có cả hai → bỏ lượt
-- [x] Cấu hình: `USE_RAIN_ENSEMBLE` (mặc định bật), `RAIN_CALIB_PATH` (Docker: volume `backend-data` → `/app/data/rain_calib.json`, không mất khi build lại), `RAIN_MAX_DEV_PCT = 10`, `STATION_FRESH_MIN = 15`
+- [x] Cấu hình: `USE_RAIN_ENSEMBLE` (mặc định bật), `RAIN_CALIB_PATH` (Docker: volume `backend-data` → `/app/data/rain_calib.json`, không mất khi build lại), `RAIN_MAX_DEV_PCT = 10`, `STATION_FRESH_MIN = 15`, `RAIN_MV_DRY/DRIZZLE/MODERATE = 3130/2600/2000` (mức mưa YL-83 tính trên máy chủ từ `rain_raw`)
 - [ ] ⚙ Nhập số Google ≥ 40 giờ (2–3 lần/ngày × 5 ô) → bấm **Học lại hiệu chỉnh** → ghi kết quả vào báo cáo
   - **Pass criterion:** % số giờ lệch ≤ 10 điểm trên số Google đã nhập (đo trung thực, **không bảo đảm 100 %**); học lại khi chuyển mùa
 
@@ -325,7 +327,7 @@ python -m aiot_ml.train_forecast    # ghi registry + experiments.csv, chỉ thă
   - **Hysteresis** 15 %, **debounce** lên 3 / xuống 5 mẫu (cấp 3 lên ngay)
   - **Cấp cuối** = `max(luật, lệnh escalate từ cloud)`. ~~Fusion `max(rule, model)`, chế độ `rule`/`model`/`hybrid`~~ — bỏ 2026-11-27 cùng mô hình khí
   - **Priority (fixed): Danger > Warning > Advisory > Normal**; cấp ≥ 2 luôn chiếm màn TFT
-- [x] Phát hiện **lỗi cảm biến** MQ-2: đứng yên (stuck), mất kết nối, ADC bão hoà → alert `sensor_fault` ✅
+- [x] Phát hiện **lỗi cảm biến** MQ-2: mất kết nối (< 5 mV), ADC bão hoà (> 3250 mV) → alert `sensor_fault` ✅. Bỏ lỗi "đứng yên" (fw 2.1.1): không khí sạch thì MQ-2 nằm ở đáy ADC ≈ 142 mV hàng giờ là bình thường
 - [x] Tắt còi 5 phút bằng lệnh `mute` (không có nút vật lý), vẫn giữ cấp và LED; cấp tăng thêm thì còi kêu lại ✅
 - [x] Publish `alert` mỗi khi đổi cấp, kèm `cause`, `edge_level`, `edge_latency_ms`; `test_alarm` gửi `type: test` (không Telegram/Email); `escalate` từ cloud nâng cấp ✅
 - [x] Kiểm chứng trên trạm thật (2026-11-16): xịt gas bật lửa 2868 mV (Rs/R0 0,37 ≈ 5170 ppm) → cấp 3 (đèn đỏ + còi), hạ dần về 0 khi gas tan ✅
@@ -429,7 +431,7 @@ final/
 ├── docs/
 │   ├── hardware/               # gen_wiring_drawio.py → wiring.drawio, wiring-1/2.png
 │   ├── architecture/           # mqtt.md, ipo.md, diagrams.md, sequences.md; system_block_diagram.drawio (3 trang) → -1/2/3.png
-│   └── report/                 # results_*.md, VKU_SLIDE_Newbie.pptx
+│   └── report/                 # results_*.md, VKU_SLIDE_Newbie.pptx, VKU_SLIDE_Newbie_v2.pptx (mới nhất)
 ├── firmware/                   # MicroPython cho ESP32 (chỉ Python)
 │   ├── README.md               # nạp MicroPython, credentials.py, deploy, checklist trước khi cấp điện
 │   ├── deploy.py               # biên dịch .mpy (mpy-cross) + chép lên board bằng mpremote; tạo gói OTA
@@ -438,14 +440,14 @@ final/
 │   ├── requirements.txt        # esptool, mpremote, mpy-cross, pytest
 │   ├── src/                    # các file được chép vào thư mục gốc của ESP32
 │   │   ├── boot.py, main.py    # khởi động: dựng phần cứng, luồng mạng + vòng lặp chính
-│   │   ├── config.py           # pin, chu kỳ, ngưỡng mặc định, FW_VERSION = "2.1.0"
+│   │   ├── config.py           # pin, chu kỳ, ngưỡng mặc định, FW_VERSION = "2.1.1"
 │   │   ├── credentials.py      # Wi-Fi/MQTT, tự tạo trên máy (gitignore)
 │   │   ├── compat.py           # ticks/thời gian/khoá chạy được cả MicroPython lẫn CPython (test)
 │   │   ├── filters.py, edge_gas.py, alert.py              # lọc, độ dốc ppm, luật 4 cấp, lỗi cảm biến
 │   │   ├── station.py, readings.py, payloads.py, storage.py  # điều phối, đại lượng dẫn xuất, JSON, đệm offline + cấu hình
 │   │   ├── sensors.py, drivers.py, st7735.py, display.py  # driver cảm biến (BMP280/BH1750 tự viết), màn TFT
 │   │   └── mqtt.py, net.py, ota.py                        # MQTT client tự viết, Wi-Fi/NTP, OTA qua HTTP
-│   └── tests/                  # pytest (32 test)
+│   └── tests/                  # pytest (34 test)
 ├── broker/mosquitto/
 │   ├── mosquitto.conf, acl
 │   ├── make_passwd.py          # sinh passwd (Docker tự sinh từ env)
@@ -461,7 +463,7 @@ final/
 │   │   ├── services/ (alert_service.py, forecast_service.py, notifier.py, hub.py)  # hub = WebSocket broadcast
 │   │   ├── api/ (routes.py, ws.py)
 │   │   └── schemas/payloads.py
-│   └── tests/                  # 24 test (gồm integration với Mosquitto thật)
+│   └── tests/                  # 27 test (gồm integration với Mosquitto thật)
 ├── ml/                         # package cài bằng `pip install -e ml` → `aiot_ml`
 │   ├── pyproject.toml, requirements.txt   # numpy, pandas, scikit-learn, lightgbm, statsmodels, joblib (+ torch tuỳ chọn)
 │   ├── configs/forecast.json
@@ -526,7 +528,7 @@ final/
 - [x] MQ-2 AO **nối thẳng GPIO32**, bỏ cầu phân áp 10 kΩ/20 kΩ (2026-11-16, `MQ2_DIVIDER = 1.0`). ADC 11 dB bão hoà ≈ 3,3 V; AO > 3,3 V khi nồng độ rất cao → `FAULT_SATURATED`. Đã đo (sau khi sửa dây AO → GPIO32): sạch ≈ 360–440 mV, gas bật lửa 2868 mV (≈ 5170 ppm) → cấp 3.
 - [x] Quét I2C tự động lúc khởi động (log `[SENS] I2C [...] BMP280:1 BH1750:1`). [ ] ⚙ Chụp ảnh màn TFT hiển thị đúng màu/hướng.
 - [x] Hiệu chuẩn MQ-2 có sẵn trong firmware: lệnh `calibrate` đo `R0` trong không khí sạch (`Rs/R0 ≈ 9.83`), `ppm = 574.25 · (Rs/R0)^−2.222`. [ ] ⚙ Chạy sau burn-in, đo lại `MQ2_RL_KOHM` trên module.
-- [x] Hiệu chuẩn YL-83 theo số đo thật (2026-11-16, sau khi sửa dây module LM393 — trước đó cắm sai → AO kẹt ≈ 1,2 V cả khô lẫn ướt): tấm khô 3134 mV (trần ADC), vài giọt nước 2761–2964 mV → khô ≥ 3130, mưa phùn 2600–3129, mưa vừa 2000–2599, mưa to < 2000 mV; giữ mức mưa 3 lần đọc. [ ] ⚙ Thử ướt nửa tấm / cả tấm để chốt mưa vừa/to, ghi bảng hiệu chuẩn vào báo cáo.
+- [x] Hiệu chuẩn YL-83 theo số đo thật (2026-11-16, sau khi sửa dây module LM393 — trước đó cắm sai → AO kẹt ≈ 1,2 V cả khô lẫn ướt): tấm khô 3134 mV (trần ADC), vài giọt nước 2761–2964 mV → khô ≥ 3130 (firmware, chỉ hiện TFT; máy chủ dùng 3100 từ 2026-12-16 vì khô dao động 3127–3134 trên mạch in), mưa phùn 2600–3129, mưa vừa 2000–2599, mưa to < 2000 mV; giữ mức mưa 3 lần đọc. [ ] ⚙ Thử ướt nửa tấm / cả tấm để chốt mưa vừa/to, ghi bảng hiệu chuẩn vào báo cáo.
 - [ ] ⚙ Test riêng từng cảm biến và ghi kết quả vào báo cáo.
 - [ ] ⚙ **Burn-in MQ-2 24–48 giờ** trước khi hiệu chuẩn.
 - [ ] ⚙ So sánh nhiệt độ DHT22 và BMP280 (dashboard có cả hai trường), đối chiếu nhiệt kế tham chiếu nếu có.
@@ -556,7 +558,7 @@ Python**. Nạp code bằng `python firmware/deploy.py --port COM3` (mpremote) h
 - [x] Lọc median (cửa sổ 5) rồi EWMA.
 - [x] ADC: `ADC.read_uv()` (hiệu chỉnh eFuse), suy giảm 11 dB, trung bình 16 mẫu.
 - [x] MQ-2: `Rs = RL·(Vc − Vout)/Vout`, `Rs/R0`, ppm; warm-up 60 s (`warming_up`, chưa cảnh báo).
-- [x] YL-83: ADC → `rain_level` 0–3, cấp nguồn qua GPIO18 chỉ khi đọc.
+- [x] YL-83: ADC → `rain_level` 0–3 (chỉ để hiện trên TFT), cấp nguồn qua GPIO18 chỉ khi đọc. Máy chủ **không** dùng `rain_level` của board: tính lại từ `rain_raw` lúc nhận (`backend/app/mqtt/ingest.py`, ngưỡng `RAIN_MV_*`); mức board khác thì lưu ở `extra.rain_level_board`.
 - [x] Áp suất quy về mực nước biển (`pressure_msl`, độ cao 8 m), so được với `pressure_msl` của Open-Meteo.
 - [x] Đại lượng dẫn xuất: điểm sương, heat index.
 
@@ -634,7 +636,7 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 **Forecast service** (`app/services/forecast_service.py` + `ml/src/forecast_infer.py`):
 - [x] APScheduler mỗi 10 phút (`FORECAST_EVERY_MIN`): lấy dữ liệu, tạo feature, gọi model, lưu `forecasts`, publish `.../forecast`.
 - [x] Nạp model active từ `ml/models/registry.json` (joblib + JSON), suy luận bằng LightGBM; backend cài `pip install -e ml` (image có `libgomp1`).
-- [x] Đầu vào dự báo: **luôn là quan trắc Open-Meteo** gần nhất tại toạ độ trạm; số đo trạm chỉ để đối chiếu. Khoảng tin cậy; kẹp độ ẩm [0, 100].
+- [x] Đầu vào dự báo (2026-12-16): **số đo trạm** của lượt chạy liên tục hiện tại (`STATION_RUN_GAP_MIN = 10`, tối đa `STATION_INPUT_HOURS = 72`), trung bình theo giờ → `features.station_to_canonical` (nắng = lux/110 so với trời quang; giờ có mưa khi YL-83 ướt ≥ `RAIN_WET_MIN_MINUTES = 2` phút). Trạm im lặng > `STATION_FRESH_MIN` thì không dự báo nhiệt/ẩm. Không đặt số giờ tối thiểu: lượt chạy < 24 h thì đặc trưng trễ được điền. Khoảng tin cậy; kẹp độ ẩm [0, 100].
 - [x] Targets: `temp`, `hum` (1/3/6 h) + xác suất mưa 1/3/6 h — **không** dự báo áp suất. Mưa: 1.7.
 - [x] Tin tóm tắt thời tiết 6h sáng (cron).
 
@@ -678,11 +680,11 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 
 #### Unit Tests (pytest)
 - [x] `ml/tests/` — **29 test**: lưu/nạp joblib, Holt-Winters ≡ statsmodels, feature không rò rỉ, hysteresis/debounce, luật edge ≡ firmware, chọn ngưỡng F1, bảng Markdown, ensemble mưa (tách mô hình, tỉ lệ phương án bỏ thành viên thiếu số liệu, cấu hình mặc định, điều chỉnh trạm ≤ 10, học hiệu chỉnh theo Google, ánh xạ đẳng biến khi phi tuyến, cần ≥ 40 giờ).
-- [x] `firmware/tests/` — **32 test**: filter, luật 4 cấp (không mô hình), alert manager, driver BMP280, đệm offline, toàn luồng trạm với schema backend, MQTT client với broker tối giản + Mosquitto thật, mpy-cross biên dịch mọi module, không còn file C/C++.
+- [x] `firmware/tests/` — **34 test**: filter, MQ-2 đứng yên không phải lỗi, keepalive ping khi gửi dày, luật 4 cấp (không mô hình), alert manager, driver BMP280, đệm offline, toàn luồng trạm với schema backend, MQTT client với broker tối giản + Mosquitto thật, mpy-cross biên dịch mọi module, không còn file C/C++.
 - [x] `dashboard/tests/` — **9 test**: 6 trang + ack + gửi config + khung mưa so với Google trên API giả (`streamlit.testing.AppTest`, fixture chụp từ trạm thật bằng `capture_fixture.py`).
 
 #### Integration Tests
-- [x] `backend/tests/` — **24 test**: schema, ingest, chống trùng, cảnh báo (cấp, cooldown, leo thang, `test`), forecast (mưa từ ensemble, YL-83 ướt cộng điểm, dự phòng LightGBM khi ensemble lỗi, nhập số Google → học lại hiệu chỉnh), API, integration Mosquitto thật → ingest → DB → API (gửi bù, cmd, LWT).
+- [x] `backend/tests/` — **27 test**: schema, ingest, mức mưa tính từ `rain_raw`, dự báo từ lượt chạy trạm, xung mưa ngắn, chống trùng, cảnh báo (cấp, cooldown, leo thang, `test`), forecast (mưa từ ensemble, YL-83 ướt cộng điểm, dự phòng LightGBM khi ensemble lỗi, nhập số Google → học lại hiệu chỉnh), API, integration Mosquitto thật → ingest → DB → API (gửi bù, cmd, LWT).
 - [x] Load test (`tools/load_test.py`): 20 và 50 thiết bị × 1 msg/s, QoS 1 → mất gói **0 %**, P95 broker ≈ 2 ms (local) / 3.4 ms (Docker + TimescaleDB), CPU backend ≈ 10 % (Docker). Kết quả: `docs/report/results_load_*.md`.
 - [x] Độ trễ đo thật trạm → server: trung vị 1,47 s, P95 2,33 s (86 bản tin).
 
@@ -838,7 +840,7 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 
 | Rủi ro                                          | Phương án                                                                                                                      |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Dữ liệu tự thu quá ít để huấn luyện dự báo      | Huấn luyện, dự báo từ Open-Meteo; trạm chỉ để đối chiếu                                                                        |
+| Dữ liệu tự thu quá ít để huấn luyện dự báo      | Huấn luyện trên Open-Meteo 2021–2025; đầu vào dự báo là số đo trạm (lượt chạy hiện tại). Trạm trong nhà → đầu vào có thể lệch |
 | Xác suất mưa lệch Google                        | Ensemble miễn phí + học hiệu chỉnh từ số Google nhập tay; LightGBM dự phòng; đo trung thực % giờ đạt                            |
 | Luật chưa được đánh giá trên khí đo thật        | Thí nghiệm có nhãn (`label_logger.py`) đo Recall / báo động giả; chỉnh ngưỡng qua MQTT `config`                               |
 | MQ-2 trôi giá trị, nhạy với nhiệt độ/độ ẩm      | Burn-in, hiệu chuẩn R0 bằng lệnh `calibrate`, hysteresis 15 %                                                                  |

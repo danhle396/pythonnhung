@@ -11,7 +11,7 @@ st_testing = pytest.importorskip("streamlit.testing.v1")
 HERE = Path(__file__).resolve().parent
 APP = str(HERE.parent / "app.py")
 FIX = json.loads((HERE / "api_fixture.json").read_text(encoding="utf-8"))
-PAGES = ["overview", "charts", "forecast", "alerts", "device", "models"]
+PAGES = ["overview", "charts", "forecast", "alerts", "device", "models", "evidence"]
 
 
 class Resp:
@@ -62,7 +62,7 @@ def test_page_renders_without_exception(page):
     at.query_params["page"] = page
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert at.radio[0].value == ["Tổng quan", "Biểu đồ", "Dự báo", "Cảnh báo", "Thiết bị", "Mô hình"][PAGES.index(page)]
+    assert at.radio[0].value == ["Tổng quan", "Biểu đồ", "Dự báo", "Cảnh báo", "Thiết bị", "Mô hình", "Bằng chứng"][PAGES.index(page)]
     assert any("topbar" in h.proto.body for h in at.html), "thiếu thanh trên cùng"
 
 
@@ -72,9 +72,15 @@ def test_overview_shows_sensor_status():
     at.run()
     html = " ".join(h.proto.body for h in at.html)
     assert "Tình trạng cảm biến" in html
-    for s in FIX["/api/sensors/station01"]["sensors"]:
+    hidden = {"bmp", "bh"}  # khớp HIDDEN_SENSORS trong app.py
+    shown = [s for s in FIX["/api/sensors/station01"]["sensors"] if s["sensor"] not in hidden]
+    for s in shown:
         assert s["name"] in html
-    bad = [s for s in FIX["/api/sensors/station01"]["sensors"] if s["status"] == "error"]
+    for s in FIX["/api/sensors/station01"]["sensors"]:
+        if s["sensor"] in hidden:
+            assert s["name"] not in html, f"{s['name']} phải bị ẩn"
+    assert "Áp suất MSL" not in html and "Ánh sáng" not in html
+    bad = [s for s in shown if s["status"] == "error"]
     if bad:
         assert "Cảm biến đang lỗi" in html
         assert "card alert" in html and "⚠ Lỗi" in html
@@ -125,3 +131,25 @@ def test_forecast_page_rain_from_ensemble_and_google_entry(monkeypatch):
     assert "Xác suất mưa so với Google" in html and "2 giờ đã nhập" in html and "50 % số giờ lệch ≤ 10" in html
     assert "17:00 20/11" in html and "❌" in html and "✅" in html
     assert any("Học lại" in b.label and b.disabled for b in at.button), "chưa đủ 40 giờ thì không cho học lại"
+
+
+def test_evidence_page_shows_saved_runs(tmp_path, monkeypatch):
+    """Trang Bằng chứng đọc thư mục docs/evidence/google_check: bảng tóm tắt, ảnh, số Google, check.txt."""
+    from PIL import Image
+    d = tmp_path / "2026-12-17_1352"
+    d.mkdir()
+    Image.new("RGB", (40, 20), "white").save(d / "01_google_nhiet_do.jpg")
+    (d / "check.txt").write_text("Cộng dồn mọi lượt (đạt khi ...):\n"
+                                 "  Nhiệt độ (%)   n=  12  ngày=2  lệch TB  11.34  lớn nhất  19.46  CHƯA ĐẠT\n"
+                                 "  Độ ẩm (%)      n=   2  ngày=1  lệch TB   4.87  lớn nhất   8.19  dưới 10\n"
+                                 "  Mưa (điểm)     n=  18  ngày=2  lệch TB   9.56  lớn nhất  27.26  dưới 10\n", encoding="utf-8")
+    (d / "google.json").write_text('{"hum_now": 72, "hours": [{"t": "2026-12-17T13:00", "temp": 28, "pop": 0}]}',
+                                   encoding="utf-8")
+    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
+    at = st_testing.AppTest.from_file(APP, default_timeout=60)
+    at.query_params["page"] = "evidence"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    html = " ".join(h.proto.body for h in at.html)
+    assert "11.34" in html and "9.56" in html and "chưa đạt" in html
+    assert len(at.get("image")) == 1 and "CHƯA ĐẠT" in at.code[0].value

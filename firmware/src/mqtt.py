@@ -45,7 +45,7 @@ class MQTTClient:
         self.cb = None
         self.lw = None
         self.pid = 0
-        self.last_tx = self.last_rx = 0
+        self.last_tx = self.last_rx = self.last_ping = 0
 
     def set_callback(self, f):
         self.cb = f
@@ -120,7 +120,7 @@ class MQTTClient:
         if resp[0] != 0x20 or resp[3] != 0:
             self.close()
             raise MQTTException("CONNACK rc=%d" % resp[3])
-        self.last_rx = ticks_ms()
+        self.last_rx = self.last_ping = ticks_ms()
         return resp[2] & 1
 
     def close(self):
@@ -201,8 +201,13 @@ class MQTTClient:
                 break
         now = ticks_ms()
         if self.keepalive:
-            if ticks_diff(now, self.last_tx) > self.keepalive * 500:
+            half = self.keepalive * 500
+            # Ping cả khi lâu không NHẬN gì: trạm gửi QoS 0 mỗi 5 s thì last_tx luôn mới, không ping thì broker
+            # không trả gì và trạm tự ngắt sau 1,5×keepalive (lỗi 2026-12-16: ngắt mỗi 22–23 s).
+            if ticks_diff(now, self.last_tx) > half or (ticks_diff(now, self.last_rx) > half
+                                                       and ticks_diff(now, self.last_ping) > half):
                 self.ping()
+                self.last_ping = now
             if ticks_diff(now, self.last_rx) > self.keepalive * 1500:
                 self.close()
                 raise MQTTException("keepalive timeout")
