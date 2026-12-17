@@ -64,7 +64,7 @@ class AlertService:
         channels = []
         if a.type == "test":
             return []
-        if a.type in ("device_offline", "sensor_fault"):
+        if a.type in ("device_offline", "device_online", "sensor_fault"):
             channels = ["telegram"]
         elif a.level >= 3:
             channels = ["telegram", "email"]
@@ -179,13 +179,40 @@ class AlertService:
         self.dispatch(row, force=True)
 
     def mark_seen(self, device_ids):
-        pass
+        """Trạm gửi số trở lại: đóng cảnh báo mất kết nối đang mở và báo "có lại kết nối" (một lần mỗi lần mất)."""
+        now = dt.datetime.now(dt.timezone.utc)
+        back = []
+        with session_scope() as s:
+            for dev in device_ids:
+                off = s.scalars(select(Alert).where(Alert.device_id == dev, Alert.type == "device_offline",
+                                                    Alert.resolved_at.is_(None)).order_by(Alert.ts.desc())).all()
+                if not off:
+                    continue
+                for o in off:
+                    o.resolved_at = now
+                mins = (now - as_utc(off[0].ts)).total_seconds() / 60
+                row = Alert(device_id=dev, ts=now, type="device_online", level=0, prev_level=None, cause=["reconnect"],
+                            source="cloud", message=f"Mất kết nối khoảng {mins:.0f} phút "
+                                                    f"(từ {as_utc(off[0].ts).astimezone(self.notifier.tz):%H:%M %d/%m}).")
+                s.add(row)
+                s.flush()
+                s.expunge(row)
+                back.append(row)
+        for row in back:
+            self.hub.publish_threadsafe("alert", self.to_dict(row))
+            self.dispatch(row)
 
     def device_offline(self, device_id, reason=""):
         now = dt.datetime.now(dt.timezone.utc)
         with session_scope() as s:
+            d = s.get(Device, device_id)
+            seen = as_utc(d.last_seen) if d is not None and d.last_seen is not None else None
+            why = ("broker báo trạm mất kết nối (hết pin, mất Wi-Fi hoặc rút nguồn)" if reason.startswith("LWT")
+                   else f"không nhận được số đo quá {self.s.offline_after_s} giây")
+            last = f"Lần cuối nhận số lúc {seen.astimezone(self.notifier.tz):%H:%M:%S %d/%m}. " if seen else ""
             row = Alert(device_id=device_id, ts=now, type="device_offline", level=1, prev_level=None,
-                        cause=["no_data" if not reason else "lwt"], source="cloud", message=reason or None)
+                        cause=["no_data" if not reason else "lwt"], source="cloud",
+                        message=f"{last}Lý do: {why}. Sẽ báo lại khi trạm có kết nối.")
             s.add(row)
             s.flush()
             s.expunge(row)

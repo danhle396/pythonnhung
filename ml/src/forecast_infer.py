@@ -45,9 +45,12 @@ class Forecaster:
     def min_hours():
         return 30
 
-    def predict(self, can: pd.DataFrame, source="open-meteo"):
+    def predict(self, can: pd.DataFrame, source="open-meteo", nwp: pd.DataFrame | None = None):
+        """nwp: dự báo số trị Open-Meteo (fetch_open_meteo.fetch_nwp) phủ tới ít nhất t+6 giờ; thiếu thì các đặc trưng
+        nwp_* được điền 0 (coi như thời tiết không đổi) và extra["nwp"] = False."""
         x_in = fe.clean(can.copy())
-        F = fe.build_features(x_in)
+        F = fe.build_features(x_in, nwp)
+        nwp_ok = bool(F.filter(like="nwp_").iloc[-1].notna().all())
         last = F.iloc[[-1]]
         if last.isna().any(axis=None):
             last = last.fillna(F.ffill().iloc[[-1]]).fillna(0.0)
@@ -65,10 +68,10 @@ class Forecaster:
                 if b["target"] == "hum":
                     v, lo, hi = (min(100.0, max(0.0, z)) if z is not None else None for z in (v, lo, hi))
                 out.append(ForecastItem(b["target"], b["horizon"], v, lo, hi, b["_ver"], b["model_name"],
-                                        {"source": source}))
+                                        {"source": source, "nwp": nwp_ok}))
             else:
                 p = float(model.predict_proba(Xs)[0, 1])
                 out.append(ForecastItem("rain_prob", b["horizon"], p, None, None, b["_ver"], b["model_name"],
                                         {"threshold": b.get("threshold", 0.5), "will_rain": p >= b.get("threshold", 0.5),
-                                         "source": source}))
+                                         "source": source, "nwp": nwp_ok}))
         return t0, sorted(out, key=lambda i: (i.target, i.horizon))

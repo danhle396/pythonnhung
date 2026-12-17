@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+import json
+from functools import lru_cache
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -72,6 +76,49 @@ def open_meteo_to_canonical(df: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+LUX_PER_WM2 = 110.0  # quy đổi gần đúng ánh sáng mặt trời: 1 W/m² bức xạ ≈ 110 lux
+PRES_CLIM_PATH = Path(__file__).resolve().parents[1] / "models" / "pres_climatology.json"
+
+
+@lru_cache(maxsize=1)
+def _pres_table() -> np.ndarray:
+    return np.asarray(json.loads(PRES_CLIM_PATH.read_text(encoding="utf-8"))["pressure_msl"], dtype=float)
+
+
+def pressure_climatology(index: pd.DatetimeIndex) -> np.ndarray:
+    """Áp suất mực nước biển trung bình 2021–2025 theo (tháng, giờ địa phương), lấy từ dữ liệu huấn luyện Open-Meteo.
+
+    Dùng thay BMP280 (đã cháy, 17/12/2026): giữ đúng mức áp suất và dao động ngày (thuỷ triều khí quyển ~3,6 hPa)
+    mà mô hình đã thấy lúc huấn luyện; các đặc trưng xu hướng áp suất khi đó chỉ còn phần dao động ngày bình thường.
+    """
+    idx = pd.DatetimeIndex(index)
+    return _pres_table()[idx.month.values - 1, idx.hour.values]
+
+
+def station_to_canonical(df: pd.DataFrame) -> pd.DataFrame:
+    """Số đo trạm (index giờ địa phương, đã lấy trung bình theo giờ) → cùng các cột với open_meteo_to_canonical.
+
+    temp = DHT22 (thiếu thì BMP280), pres = áp suất quy về mực nước biển; lượt chạy thiếu áp suất ở bất kỳ giờ nào
+    (BMP280 cháy) thì cả lượt dùng pressure_climatology, không trộn số thật với số khí hậu (tránh bước nhảy giả),
+    sky = bức xạ ước từ lux (BH1750) / trời quang,
+    is_rain = YL-83 có báo mưa (rain_level ≥ 1, mức do máy chủ tính từ rain_raw) trong giờ đó. Không có lượng mưa mm.
+    """
+    out = pd.DataFrame(index=df.index)
+    out["temp"] = df["temp_dht"].fillna(df["temp_bmp"]) if "temp_bmp" in df else df["temp_dht"]
+    out["hum"] = df["hum"]
+    pres = df["pressure_msl"] if "pressure_msl" in df else pd.Series(np.nan, index=df.index)
+    if pres.isna().any():
+        pres = pd.Series(pressure_climatology(df.index), index=df.index)
+    out["pres"] = pres
+    dew = df["dew_point"] if "dew_point" in df else pd.Series(np.nan, index=df.index)
+    out["dew"] = dew.fillna(pd.Series(dew_point(out["temp"], out["hum"]), index=df.index))
+    ghi_c = clear_sky_ghi(solar_cos_zenith(df.index))
+    out["sky"] = np.where(ghi_c > 50, np.clip(df["lux"] / LUX_PER_WM2 / np.maximum(ghi_c, 1), 0, 1.5), np.nan)
+    out["is_rain"] = (df["rain_level"] >= 1).astype(float).where(df["rain_level"].notna())
+    out["precip_mm"] = np.nan
+    return out
+
+
 def clean(df: pd.DataFrame, max_gap_h=3) -> pd.DataFrame:
     df = df.asfreq("1h")
     out = df.copy()
@@ -83,23 +130,48 @@ def clean(df: pd.DataFrame, max_gap_h=3) -> pd.DataFrame:
     return out
 
 
-def build_features(df: pd.DataFrame) -> pd.DataFrame:
+NWP_H = (1, 3, 6)
+
+
+def nwp_features(nwp: pd.DataFrame | None, index: pd.DatetimeIndex) -> pd.DataFrame:
+    """Đặc trưng "thời tiết sắp tới" từ dự báo số trị Open-Meteo (cột NWP_VARS, index giờ địa phương), tại mỗi giờ t:
+    nwp_dT{k}/nwp_dH{k} = mức thay đổi nhiệt/ẩm Open-Meteo dự báo từ t tới t+k, nwp_cc{k} = mây lúc t+k (nwp_cc0 lúc t),
+    nwp_pr{k} = tổng mưa dự báo t+1..t+k (mm). Chỉ dùng mức THAY ĐỔI của nhiệt/ẩm, không dùng giá trị tuyệt đối,
+    để trạm lệch mức nền (mạch toả nhiệt trong vỏ) không làm đầu vào khác với lúc huấn luyện. Không có nwp → NaN."""
+    cols = ["nwp_cc0"] + [f"nwp_{n}{k}" for k in NWP_H for n in ("dT", "dH", "cc", "pr")]
+    if nwp is None or not len(nwp):
+        return pd.DataFrame(np.nan, index=index, columns=cols)
+    n = nwp[~nwp.index.duplicated()].sort_index().asfreq("1h")
+    T, H = n["temperature_2m"].astype(float), n["relative_humidity_2m"].astype(float)
+    C, P = n["cloud_cover"].astype(float), n["precipitation"].astype(float)
+    out = pd.DataFrame(index=n.index)
+    out["nwp_cc0"] = C
+    for k in NWP_H:
+        out[f"nwp_dT{k}"] = T.shift(-k) - T
+        out[f"nwp_dH{k}"] = H.shift(-k) - H
+        out[f"nwp_cc{k}"] = C.shift(-k)
+        out[f"nwp_pr{k}"] = P.rolling(k).sum().shift(-k)
+    return out[cols].reindex(index)
+
+
+def build_features(df: pd.DataFrame, nwp: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Đặc trưng tại mỗi giờ: nhiệt, ẩm, điểm sương, mây (ước từ bức xạ), mưa của chính điểm đo + nwp_features.
+    Không dùng áp suất (BMP280 của trạm đã cháy, 17/12/2026; mô hình huấn luyện lại không có áp suất)."""
     f = pd.DataFrame(index=df.index)
-    T, H, P, D = (df[c].to_numpy(dtype=float) for c in ["temp", "hum", "pres", "dew"])
+    T, H, D = (df[c].to_numpy(dtype=float) for c in ["temp", "hum", "dew"])
     R = df["is_rain"].to_numpy(dtype=float)
     S = np.nan_to_num(df["sky"].to_numpy(dtype=float), nan=0.0)
-    f["temp"], f["hum"], f["pres"], f["dew"] = T, H, P, D
+    f["temp"], f["hum"], f["dew"] = T, H, D
     f["dpd"] = T - D
     f["sky"] = S
     f["is_rain"] = R
-    for name, x in [("temp", T), ("hum", H), ("pres", P)]:
+    for name, x in [("temp", T), ("hum", H)]:
         L = pp.lag_matrix(x, [1, 2, 3, 6, 12, 24])
         for j, lag in enumerate([1, 2, 3, 6, 12, 24]):
             f[f"{name}_d{lag}"] = x - L[:, j]
         for w in (3, 6, 24):
             f[f"{name}_mean{w}"] = pp.rolling_stat(x, w, "mean") - x
             f[f"{name}_std{w}"] = pp.rolling_stat(x, w, "std")
-    f["pres_trend3"] = f["pres_d3"]
     f["dpd_d3"] = f["dpd"] - pp.lag_matrix(f["dpd"].to_numpy(), [3])[:, 0]
     for w in (3, 6, 24):
         f[f"rain_frac{w}"] = pp.rolling_stat(R, w, "mean")
@@ -115,7 +187,7 @@ def build_features(df: pd.DataFrame) -> pd.DataFrame:
     f["hour_sin"], f["hour_cos"] = pp.cyclic_encode(idx.hour.values, 24)
     f["doy_sin"], f["doy_cos"] = pp.cyclic_encode(idx.day_of_year.values, 365.25)
     f["cos_zenith"] = solar_cos_zenith(idx)
-    return f
+    return pd.concat([f, nwp_features(nwp, idx)], axis=1)
 
 
 def build_targets(df: pd.DataFrame, horizons=HORIZONS) -> pd.DataFrame:

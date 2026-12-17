@@ -14,7 +14,7 @@ def now_ts():
 
 def tel(seq, ts=None, **kw):
     d = {"device_id": "station01", "ts": ts or now_ts(), "seq": seq, "temp_dht": 28.5, "hum": 80.0,
-         "temp_bmp": 29.0, "pressure": 1009.0, "pressure_msl": 1010.0, "lux": 1200.0, "rain_raw": 3000,
+         "temp_bmp": 29.0, "pressure": 1009.0, "pressure_msl": 1010.0, "lux": 1200.0, "rain_raw": 3134,
          "rain_level": 0, "gas_raw": 300, "gas_rs_r0": 9.1, "gas_ppm": 5.0, "gas_slope": 0.0, "edge_risk": 0,
          "fw": "2.1.0"}
     d.update(kw)
@@ -65,6 +65,23 @@ def test_ingest_invalid_json_and_status(app_client):
     assert app_client.get("/api/devices/station01").json()["status"] == "offline"
     a = app_client.get("/api/alerts", params={"device_id": "station01"}).json()
     assert a[0]["type"] == "device_offline"
+
+
+def test_offline_and_reconnect_notified_once(app_client):
+    """Mất kết nối → một tin Telegram "Trạm mất kết nối"; gửi số trở lại → đúng một tin "Trạm có lại kết nối"."""
+    r = rt()
+    m, sent = r.mqtt, r.notifier.sent
+    m.flush([x for x in [m.handle("vku/aiot/station01/telemetry", tel(70000))] if x])
+    n0 = len(sent)
+    m.handle("vku/aiot/station01/status", json.dumps({"state": "offline"}).encode())
+    off = [x["text"] for x in sent[n0:]]
+    assert len(off) == 1 and "Trạm mất kết nối" in off[0] and "Lần cuối nhận số lúc" in off[0] and "Nguồn:" not in off[0]
+    for k in range(3):
+        m.flush([x for x in [m.handle("vku/aiot/station01/telemetry", tel(70001 + k))] if x])
+    back = [x["text"] for x in sent[n0 + 1:]]
+    assert len(back) == 1 and "Trạm có lại kết nối" in back[0] and "Mất kết nối khoảng" in back[0], back
+    types = [x["type"] for x in app_client.get("/api/alerts", params={"device_id": "station01"}).json()]
+    assert "device_online" in types
 
 
 def test_sensor_health_reports_each_sensor(app_client):
@@ -247,57 +264,130 @@ def test_config_and_cmd_require_auth_and_publish(app_client, token):
     assert app_client.post("/api/devices/station01/cmd", json={"cmd": "format_disk"}, headers=token).status_code == 422
 
 
-def _open_meteo_frame(hours=96, temp_mean=24.0):
-    """Khung Open-Meteo giả (đã chuẩn hoá) cho test, không gọi mạng."""
-    import pandas as pd
-    from aiot_ml import features as fe
-    idx = pd.date_range(end=pd.Timestamp.now().floor("h"), periods=hours, freq="1h")
-    hr = idx.hour.to_numpy()
-    raw = pd.DataFrame({
-        "temperature_2m": temp_mean + 3 * np.sin(2 * np.pi * (hr - 9) / 24),
-        "relative_humidity_2m": 80 - 8 * np.sin(2 * np.pi * (hr - 9) / 24),
-        "pressure_msl": 1010 + 0.5 * np.sin(np.arange(hours) / 20),
-        "dew_point_2m": temp_mean - 4.0,
-        "shortwave_radiation": np.clip(800 * np.sin(np.pi * (hr - 6) / 12), 0, None),
-        "precipitation": 0.0,
-        "cloud_cover": 40.0,
-    }, index=idx)
-    return fe.open_meteo_to_canonical(raw)
+def _station_run(m, hours, end_ago_s=0, temp_mean=26.0, seq0=5000, step_s=600, bmp=True):
+    """Ghi số đo trạm giả (mỗi 10 phút, có chu kỳ ngày) cho `hours` giờ, kết thúc `end_ago_s` giây trước, không gọi mạng."""
+    end = now_ts() - end_ago_s
+    n = int(hours * 3600 / step_s)
+    rows = []
+    for i in range(n + 1):
+        ts = end - (n - i) * step_s
+        hr = (ts / 3600 + 7) % 24
+        rows.append(m.handle("vku/aiot/station01/telemetry", tel(
+            seq0 + i, ts, temp_dht=temp_mean + 3 * np.sin(2 * np.pi * (hr - 9) / 24),
+            hum=80 - 8 * np.sin(2 * np.pi * (hr - 9) / 24),
+            pressure_msl=1010 + 0.5 * np.sin(i / 120) if bmp else None, pressure=None if not bmp else 1009.0,
+            temp_bmp=None if not bmp else 29.0, lux=max(0.0, 60000 * np.sin(np.pi * (hr - 6) / 12)))))
+    m.flush([r for r in rows if r])
 
 
-def test_forecast_uses_open_meteo_not_station(app_client, monkeypatch):
+def test_forecast_input_is_current_station_run(app_client, monkeypatch):
     r = rt()
     m = r.mqtt
-    start = now_ts() - 40 * 3600
-    rows = [m.handle("vku/aiot/station01/telemetry", tel(5000 + i, start + i * 600, temp_dht=33.0, hum=55.0, lux=150.0))
-            for i in range(40 * 6)]
-    m.flush(rows)
-    monkeypatch.setattr(r.forecast.s, "use_open_meteo", True)
-    monkeypatch.setattr(r.forecast, "_open_meteo_recent", lambda: _open_meteo_frame(temp_mean=24.0))
+    # lượt chạy cũ (trước khi rút nguồn 2 giờ) rất nóng 40 °C, lượt hiện tại 30 giờ quanh 26 °C
+    _station_run(m, 20, end_ago_s=32 * 3600, temp_mean=40.0, seq0=1000)
+    _station_run(m, 30, temp_mean=26.0, seq0=5000)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    run = r.forecast.station_run("station01")
+    assert (run["ts"].iloc[-1] - run["ts"].iloc[0]).total_seconds() == 30 * 3600, "chỉ lấy lượt chạy liên tục hiện tại"
+    can = r.forecast.build_input("station01")
+    assert can["temp"].max() < 32, "không lẫn số đo của lượt chạy trước"
     p = r.forecast.run_once("station01")
-    assert p["source"] == "open-meteo"
+    assert p["source"] == "station"
     targets = {(i["target"], i["h"]) for i in p["items"]}
     assert ("temp", 1) in targets and ("hum", 6) in targets and ("rain_prob", 3) in targets
-    assert not any(t == "pres" for t, _ in targets)
     t1 = next(i for i in p["items"] if i["target"] == "temp" and i["h"] == 1)
-    assert 18 < t1["value"] < 30, "dự báo phải theo Open-Meteo (≈24 °C), không theo số đo trong nhà 33 °C"
+    assert 18 < t1["value"] < 34, "dự báo theo số đo trạm (≈ 26 °C)"
     assert t1["lower"] < t1["value"] < t1["upper"]
     assert any(t.endswith("/forecast") for t, _, ret in r.publisher.published)
-    fc = app_client.get("/api/forecast/station01").json()
-    assert len(fc["latest"]) == len(p["items"])
+    assert len(app_client.get("/api/forecast/station01").json()["latest"]) == len(p["items"])
 
 
-def test_forecast_skipped_when_open_meteo_unavailable(app_client, monkeypatch):
+def test_forecast_without_bmp280_uses_dht22_and_pressure_climatology(app_client, monkeypatch):
+    """BMP280 cháy (áp suất rỗng): vẫn dự báo nhiệt/ẩm từ DHT22, áp suất lấy khí hậu tháng × giờ của dữ liệu huấn luyện."""
+    from aiot_ml import features as fe
+    r = rt()
+    _station_run(r.mqtt, 30, temp_mean=26.0, bmp=False)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    can = r.forecast.build_input("station01")
+    assert can is not None, "thiếu áp suất không được chặn dự báo"
+    assert np.allclose(can["pres"].to_numpy(), fe.pressure_climatology(can.index))
+    assert 1000 < can["pres"].min() and can["pres"].max() < 1025
+    p = r.forecast.run_once("station01")
+    t1 = next(i for i in p["items"] if i["target"] == "temp" and i["h"] == 1)
+    h1 = next(i for i in p["items"] if i["target"] == "hum" and i["h"] == 1)
+    assert 18 < t1["value"] < 34 and 50 < h1["value"] <= 100, "dự báo theo DHT22 (≈ 26 °C, ẩm 72–88 %)"
+
+
+def test_forecast_uses_open_meteo_outlook(app_client, monkeypatch):
+    """Open-Meteo báo trời sắp lạnh đi 5 °C trong 6 giờ thì dự báo nhiệt +6 h phải thấp hơn khi Open-Meteo báo không đổi."""
+    import pandas as pd
+    r = rt()
+    _station_run(r.mqtt, 30, temp_mean=26.0, bmp=False)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    now = pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").tz_localize(None).floor("h")
+    idx = pd.date_range(now - pd.Timedelta(hours=30), now + pd.Timedelta(hours=12), freq="1h")
+
+    def outlook(cooling):
+        k = np.clip(((idx - now) / pd.Timedelta(hours=1)).to_numpy(dtype=float), 0, 6)
+        return pd.DataFrame({"temperature_2m": 26.0 - cooling * k / 6, "relative_humidity_2m": 80.0 + 2 * cooling * k / 6,
+                             "cloud_cover": 90.0, "precipitation": 0.5 if cooling else 0.0}, index=idx)
+
+    vals = {}
+    for c in (0.0, 5.0):
+        monkeypatch.setattr(r.forecast, "nwp", lambda c=c: outlook(c))
+        p = r.forecast.run_once("station01")
+        t6 = next(i for i in p["items"] if i["target"] == "temp" and i["h"] == 6)
+        vals[c] = t6["value"]
+    # mô hình chỉ tin một phần Open-Meteo: báo lạnh 5 °C thì hạ ≈ 0,9–1,3 °C tuỳ giờ trong ngày (đo 17/12/2026)
+    assert vals[5.0] < vals[0.0] - 0.5, vals
+
+
+def test_summary_message_sent_to_telegram(app_client, monkeypatch):
+    """Tin tóm tắt (gửi mỗi 3 giờ) có giờ gửi và đủ +1/+3/+6 h; gọi đúng notifier.telegram."""
+    r = rt()
+    _station_run(r.mqtt, 30, temp_mean=26.0, bmp=False)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    sent = []
+    monkeypatch.setattr(r.forecast, "notifier", type("N", (), {"telegram": lambda self, text: sent.append(text)})())
+    text = r.forecast.daily_summary("station01")
+    assert sent == [text]
+    import re
+    assert "Bây giờ</b> (đo tại trạm):" in text and "Dự báo</b>" in text
+    assert len(re.findall(r"^\d\d:00: \d+,\d °C · ẩm \d+ %", text, re.M)) == 3, text  # giờ đồng hồ, dấu phẩy
+    assert "+1h" not in text and "station+" not in text and "toả nhiệt" in text
+
+
+def test_station_to_canonical_keeps_real_pressure_when_complete():
+    """Có đủ áp suất BMP280 thì dùng số thật; thiếu một giờ thì cả lượt chuyển sang khí hậu (không trộn)."""
+    import pandas as pd
+    from aiot_ml import features as fe
+    idx = pd.date_range("2026-12-17 00:00", periods=6, freq="1h")
+    df = pd.DataFrame({"temp_dht": 26.0, "temp_bmp": 26.5, "hum": 80.0, "pressure_msl": 1009.0, "dew_point": np.nan,
+                       "lux": 0.0, "rain_level": 0.0}, index=idx)
+    assert (fe.station_to_canonical(df)["pres"] == 1009.0).all()
+    df.loc[idx[2], "pressure_msl"] = np.nan
+    assert np.allclose(fe.station_to_canonical(df)["pres"].to_numpy(), fe.pressure_climatology(idx))
+
+
+def test_forecast_from_short_run_right_after_power_on(app_client, monkeypatch):
+    """Không đặt số giờ tối thiểu: vừa cắm nguồn 20 phút đã có dự báo từ lượt chạy đó."""
+    r = rt()
+    _station_run(r.mqtt, 20 / 60, temp_mean=27.0, step_s=60)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    p = r.forecast.run_once("station01")
+    assert p["source"] == "station"
+    t1 = next(i for i in p["items"] if i["target"] == "temp" and i["h"] == 1)
+    assert 18 < t1["value"] < 36
+
+
+def test_forecast_skipped_when_station_not_running(app_client, monkeypatch):
     r = rt()
     n_pub = len(r.publisher.published)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
     p = r.forecast.run_once("station01")
-    assert p["source"] == "unavailable" and p["items"] == []
-
-    def boom():
-        raise OSError("mất mạng")
-    monkeypatch.setattr(r.forecast.s, "use_open_meteo", True)
-    monkeypatch.setattr(r.forecast, "_open_meteo_recent", boom)
-    assert r.forecast.run_once("station01")["source"] == "unavailable"
+    assert p["source"] == "unavailable" and p["items"] == [], "chưa có số đo trạm"
+    _station_run(r.mqtt, 10, end_ago_s=40 * 60)  # hết pin 40 phút trước (> station_fresh_min)
+    assert r.forecast.run_once("station01")["source"] == "unavailable", "không dự báo từ lượt chạy đã kết thúc"
     assert len(r.publisher.published) == n_pub
     assert app_client.get("/api/forecast/station01").json()["latest"] == []
 
@@ -317,12 +407,12 @@ FRACS = [0.6, 0.1, 0.5, 0.3, 0.5, 0.6, 0.7, 0.8]
 
 def test_rain_from_free_ensemble_with_station_adjustment(app_client, monkeypatch):
     r = rt()
-    monkeypatch.setattr(r.forecast.s, "use_open_meteo", True)
+    _station_run(r.mqtt, 30)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
     monkeypatch.setattr(r.forecast.s, "use_rain_ensemble", True)
-    monkeypatch.setattr(r.forecast, "_open_meteo_recent", lambda: _open_meteo_frame(temp_mean=24.0))
     monkeypatch.setattr(r.forecast, "_ensemble_members", lambda: _members(FRACS))
     p = r.forecast.run_once("station01")
-    assert p["source"] == "open-meteo+ensemble" and p["rain_source"] == "ensemble"
+    assert p["source"] == "station+ensemble" and p["rain_source"] == "ensemble"
     get = {(i["target"], i["h"]): i["value"] for i in p["items"]}
     for h in (1, 3, 6):
         assert get[("rain_ens", h)] == pytest.approx(FRACS[h]), "mặc định: gộp 3 mô hình, ngưỡng 1 mm"
@@ -334,14 +424,14 @@ def test_rain_from_free_ensemble_with_station_adjustment(app_client, monkeypatch
 
     # YL-83 đang báo mưa → +10 điểm ở +1h, +5 ở +3h, 0 ở +6h
     m = r.mqtt
-    m.flush([m.handle("vku/aiot/station01/telemetry", tel(9000, rain_level=2))])
+    m.flush([m.handle("vku/aiot/station01/telemetry", tel(9000, now_ts() + 1, rain_raw=2400, rain_level=0))])
     get = {(i["target"], i["h"]): i["value"] for i in r.forecast.run_once("station01")["items"]}
     assert get[("rain_prob", 1)] == pytest.approx(0.20)
     assert get[("rain_prob", 3)] == pytest.approx(0.35)
     assert get[("rain_prob", 6)] == pytest.approx(0.70)
 
 
-def test_rain_ensemble_without_open_meteo_and_lightgbm_fallback(app_client, monkeypatch):
+def test_rain_ensemble_without_station_and_lightgbm_fallback(app_client, monkeypatch):
     r = rt()
     monkeypatch.setattr(r.forecast.s, "use_rain_ensemble", True)
     monkeypatch.setattr(r.forecast, "_ensemble_members", lambda: _members([0.5] * 8))
@@ -352,10 +442,10 @@ def test_rain_ensemble_without_open_meteo_and_lightgbm_fallback(app_client, monk
     def boom():
         raise OSError("mất mạng")
     monkeypatch.setattr(r.forecast, "_ensemble_members", boom)
-    monkeypatch.setattr(r.forecast.s, "use_open_meteo", True)
-    monkeypatch.setattr(r.forecast, "_open_meteo_recent", lambda: _open_meteo_frame(temp_mean=24.0))
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    _station_run(r.mqtt, 30)
     p = r.forecast.run_once("station01")
-    assert p["source"] == "open-meteo" and p["rain_source"] == "lightgbm"
+    assert p["source"] == "station" and p["rain_source"] == "lightgbm"
     assert ("rain_prob", 3) in {(i["target"], i["h"]) for i in p["items"]}
 
 
@@ -404,3 +494,61 @@ def test_websocket_receives_telemetry(app_client):
         r.mqtt.flush([r.mqtt.handle("vku/aiot/station01/telemetry", tel(9001))])
         msg = wsc.receive_json()
         assert msg["type"] == "telemetry" and msg["data"]["seq"] == 9001
+
+
+def test_rain_level_computed_on_server_from_rain_raw(app_client, monkeypatch):
+    """Mức mưa lấy từ rain_raw theo ngưỡng máy chủ; rain_level board gửi lên chỉ giữ trong extra để đối chiếu."""
+    m = rt().mqtt
+    for mv, want in ((3134, 0), (3100, 0), (3099, 1), (2600, 1), (2599, 2), (2000, 2), (1999, 3)):
+        row = m.handle("vku/aiot/station01/telemetry", tel(9100 + mv, rain_raw=mv, rain_level=0))
+        assert row["rain_level"] == want, mv
+    row = m.handle("vku/aiot/station01/telemetry", tel(9200, rain_raw=2400, rain_level=0))
+    assert row["rain_level"] == 2 and row["extra"]["rain_level_board"] == 0
+    row = m.handle("vku/aiot/station01/telemetry", tel(9201, rain_raw=-1, rain_level=3))
+    assert row["rain_level"] is None, "YL-83 lỗi (-1 mV) → không có mức mưa"
+    monkeypatch.setattr(m.s, "rain_mv_dry", 3200)
+    row = m.handle("vku/aiot/station01/telemetry", tel(9202, rain_raw=3134, rain_level=0))
+    assert row["rain_level"] == 1, "đổi ngưỡng trên máy chủ có tác dụng ngay, không cần nạp lại board"
+
+
+def test_rain_hour_ignores_short_spike_but_counts_real_rain(app_client, monkeypatch):
+    """Xung ≈ 20 s lúc khởi động (đo thật 2026-12-16: 286 / 2645 mV) không biến cả giờ thành 'có mưa'; ướt ≥ 2 phút thì có."""
+    import pandas as pd
+    r = rt()
+    m = r.mqtt
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    end = now_ts()
+    t_hour = end - (end % 3600)  # đầu giờ hiện tại
+    t0 = t_hour - 7200  # giờ A: xung 20 s; giờ B: mưa 3 phút; giờ hiện tại: khô
+    rows = []
+    for i in range(int((end - t0) / 5) + 1):
+        ts = t0 + i * 5
+        spike = t0 + 3000 <= ts < t0 + 3040  # chiếm quá nửa một phút → 1 phút ướt (như 17:02 thật), chưa đủ 2 phút
+        rain = t0 + 3600 + 1200 <= ts < t0 + 3600 + 1380
+        rows.append(m.handle("vku/aiot/station01/telemetry",
+                             tel(20000 + i, ts, rain_raw=2645 if spike else 2400 if rain else 3134)))
+    rows = [x for x in rows if x]
+    for k in range(0, len(rows), 200):  # như ingest thật: lô ≤ 200
+        m.flush(rows[k:k + 200])
+    can = r.forecast.build_input("station01")
+    prev = pd.Timestamp(t0, unit="s").tz_localize("UTC").tz_convert("Asia/Ho_Chi_Minh").tz_localize(None)
+    assert can.loc[prev, "is_rain"] == 0, "xung < 1 phút không phải mưa"
+    assert can.loc[prev + pd.Timedelta(hours=1), "is_rain"] == 1, "ướt 3 phút là có mưa"
+    assert can["is_rain"].iloc[-1] == 0
+
+
+def test_send_weather_button(app_client, token, monkeypatch):
+    """Nút "Gửi thời tiết qua Telegram": cần đăng nhập, báo lỗi rõ khi chưa có Telegram, gửi đúng 1 tin khi có."""
+    r = rt()
+    _station_run(r.mqtt, 30, temp_mean=26.0, bmp=False)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    assert app_client.post("/api/notify/weather/station01").status_code == 401
+    assert app_client.post("/api/notify/weather/station01", headers=token).status_code == 503  # chưa cấu hình
+    sent = []
+    monkeypatch.setattr(type(r.notifier), "telegram_enabled", property(lambda self: True))
+    monkeypatch.setattr(r.notifier, "telegram", lambda text, alert_id=None: sent.append(text) or True)
+    res = app_client.post("/api/notify/weather/station01", headers=token)
+    assert res.status_code == 200 and res.json()["sent"] is True
+    assert sent == [res.json()["text"]] and "Bây giờ</b> (đo tại trạm):" in sent[0]
+    monkeypatch.setattr(r.notifier, "telegram", lambda text, alert_id=None: False)
+    assert app_client.post("/api/notify/weather/station01", headers=token).status_code == 502

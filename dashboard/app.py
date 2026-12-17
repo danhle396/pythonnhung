@@ -14,6 +14,7 @@ import theme as ui
 API = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 TZ = "Asia/Ho_Chi_Minh"
 REPO = Path(__file__).resolve().parents[1]
+EVIDENCE = Path(os.environ.get("EVIDENCE_DIR") or REPO / "docs" / "evidence" / "google_check")
 LEVEL = {0: ("🟢", "Bình thường"), 1: ("🟡", "Chú ý"), 2: ("🟠", "Cảnh báo"), 3: ("🔴", "Nguy hiểm")}
 TARGET_NAME = {"temp": "Nhiệt độ (°C)", "hum": "Độ ẩm (%)", "rain_prob": "Xác suất mưa",
                "rain_ens": "Mưa — ensemble", "rain_ml": "Mưa — LightGBM"}
@@ -24,9 +25,14 @@ SERIES = {"temp_dht": ("Nhiệt độ", "°C", ui.COLORS["temp"]), "hum": ("Đ�
           "pressure_msl": ("Áp suất MSL", "hPa", ui.COLORS["pressure"]), "lux": ("Ánh sáng", "lux", ui.COLORS["light"]),
           "rain_level": ("Mức mưa", "0–3", ui.COLORS["rain"]), "gas_ppm": ("Khí gas", "ppm", ui.COLORS["gas"]),
           "edge_risk": ("Cấp cảnh báo edge", "0–3", ui.LEVEL_COLORS[3])}
+# Cảm biến tạm ẩn khỏi web (BMP280, BH1750 hỏng bus I²C sau mưa 17/12). Xoá khỏi tập này để hiện lại.
+HIDDEN_SENSORS = {"bmp", "bh"}
+_HIDDEN_SERIES = {"bmp": "pressure_msl", "bh": "lux"}
+SERIES = {k: v for k, v in SERIES.items() if k not in {_HIDDEN_SERIES[x] for x in HIDDEN_SENSORS}}
+_HIDDEN_NAMES = {"bmp": "BMP280", "bh": "BH1750"}
 RAIN = ["Khô", "Mưa phùn", "Mưa vừa", "Mưa to"]
 PAGES = {"overview": "Tổng quan", "charts": "Biểu đồ", "forecast": "Dự báo", "alerts": "Cảnh báo",
-         "device": "Thiết bị", "models": "Mô hình"}
+         "device": "Thiết bị", "models": "Mô hình", "evidence": "Bằng chứng"}
 SENSOR_COLORS = {"ok": ui.LEVEL_COLORS[0], "warn": ui.LEVEL_COLORS[1], "error": ui.LEVEL_COLORS[3],
                  "unknown": "#8e9aab"}
 
@@ -111,7 +117,8 @@ want = st.query_params.get("device", os.environ.get("DEFAULT_DEVICE_ID", "statio
 dev_key = st.session_state.get("device", want if want in ids else ids[0])
 dev_row = next((d for d in devices if d["id"] == dev_key), {})
 online = dev_row.get("status") == "online"
-st.html(ui.topbar("ESP32 · DHT22 · BMP280 · BH1750 · YL-83 · MQ-2 · MQTT", [
+st.html(ui.topbar(" · ".join(x for x in ["ESP32", "DHT22", "BMP280", "BH1750", "YL-83", "MQ-2", "MQTT"]
+                              if x not in {_HIDDEN_NAMES[h] for h in HIDDEN_SENSORS}), [
     ui.pill(dev_key, "ok" if online else ("bad" if dev_row else "")),
     ui.pill("Online" if online else ("Offline" if dev_row else "Không rõ"), "ok" if online else "bad"),
     ui.pill("API", "bad" if not devices and st.session_state.get("api_error") else "ok"),
@@ -150,6 +157,7 @@ def page_overview():
         dev = api_get(f"/api/devices/{device}") or {}
         t = api_get("/api/telemetry/latest", device_id=device) or {}
         health = api_get(f"/api/sensors/{device}", minutes=10) or {}
+        health["sensors"] = [s for s in health.get("sensors") or [] if s.get("sensor") not in HIDDEN_SENSORS]
         stt = {s["sensor"]: s.get("status") for s in health.get("sensors") or []}
         last_alert = (api_get("/api/alerts", device_id=device, limit=1) or [{}])[0]
         is_online = dev.get("status") == "online"
@@ -172,8 +180,9 @@ def page_overview():
         st.html(ui.cards([
             c("Nhiệt độ", "dht", t.get("temp_dht"), 1, "°C", "DHT22", ui.COLORS["temp"]),
             c("Độ ẩm", "dht", t.get("hum"), 0, "%RH", "DHT22", ui.COLORS["hum"]),
-            c("Áp suất MSL", "bmp", t.get("pressure_msl"), 1, "hPa", "BMP280", ui.COLORS["pressure"]),
-            c("Ánh sáng", "bh", t.get("lux"), 0, "lux", "BH1750", ui.COLORS["light"]),
+            *([] if "bmp" in HIDDEN_SENSORS else
+              [c("Áp suất MSL", "bmp", t.get("pressure_msl"), 1, "hPa", "BMP280", ui.COLORS["pressure"])]),
+            *([] if "bh" in HIDDEN_SENSORS else [c("Ánh sáng", "bh", t.get("lux"), 0, "lux", "BH1750", ui.COLORS["light"])]),
             rain,
             c("Khí gas", "gas", t.get("gas_ppm"), 0, "ppm", "MQ-2", ui.COLORS["gas"]),
         ]))
@@ -221,7 +230,7 @@ def page_overview():
 def page_charts():
     tb1, tb2 = st.columns([1, 2], vertical_alignment="center")
     win = tb1.segmented_control("Cửa sổ", list(WINDOWS), default="24 giờ", label_visibility="collapsed") or "24 giờ"
-    cols = tb2.multiselect("Đại lượng", list(SERIES), default=["temp_dht", "hum", "pressure_msl", "gas_ppm"],
+    cols = tb2.multiselect("Đại lượng", list(SERIES), default=[c for c in ["temp_dht", "hum", "pressure_msl", "gas_ppm"] if c in SERIES],
                            format_func=lambda c: SERIES[c][0], label_visibility="collapsed")
     delta, res, xf = WINDOWS[win]
     now = dt.datetime.now(dt.timezone.utc)
@@ -454,7 +463,13 @@ def page_device():
                 r = api_write("POST", f"/api/devices/{device}/cmd", json={"cmd": cmd})
                 if r:
                     st.toast(f"Đã gửi {cmd} (id {r['id'][:8]})")
-        st.html("<p class='note'>Lệnh gửi qua MQTT <code>…/cmd</code>; thiết bị trả lời ở <code>…/ack</code>.</p>")
+        if st.button("📨 Gửi thời tiết qua Telegram", width="stretch"):
+            with st.spinner("Đang chạy dự báo và gửi…"):
+                r = api_write("POST", f"/api/notify/weather/{device}")
+            if r:
+                st.toast("Đã gửi tin thời tiết qua Telegram")
+        st.html("<p class='note'>Lệnh gửi qua MQTT <code>…/cmd</code>; thiết bị trả lời ở <code>…/ack</code>. "
+                "Nút Telegram gửi ngay số đo hiện tại và dự báo 1/3/6 giờ tới.</p>")
     with right, panel("cfg"):
         st.html(ui.title("Cấu hình ngưỡng & chu kỳ"))
         with st.form("cfg", border=False):
@@ -523,8 +538,68 @@ def page_models():
                 st.markdown(p.read_text(encoding="utf-8"))
 
 
+# ------------------------------------------------------------------ Bằng chứng giám sát
+EVIDENCE_SHOTS = {"01_google_nhiet_do": "Google Thời tiết: nhiệt độ, độ ẩm, khả năng mưa hiện tại",
+                  "02_google_luong_mua": "Google Thời tiết: tab Lượng mưa",
+                  "03_dashboard_du_bao": "Dashboard: dự báo của trạm",
+                  "04_dashboard_sai_so_tram": "Dashboard: sai số dự báo so với số đo tại trạm",
+                  "05_dashboard_mua_so_voi_google": "Dashboard: khả năng mưa so với Google (sau khi nhập)"}
+
+
+def _evidence_summary(d: Path) -> dict:
+    """Đọc 3 dòng cộng dồn cuối trong check.txt (do tools/google_check.py in)."""
+    row = {"Lượt": d.name.replace("_", " ")}
+    if (d / "note.txt").exists():
+        row["Kết luận"] = "Không kiểm tra được: " + (d / "note.txt").read_text(encoding="utf-8").strip()
+        return row
+    txt = (d / "check.txt").read_text(encoding="utf-8") if (d / "check.txt").exists() else ""
+    cum = txt.split("Cộng dồn")[-1] if "Cộng dồn" in txt else ""
+    for name, key in [("Nhiệt độ", "Nhiệt (%)"), ("Độ ẩm", "Ẩm (%)"), ("Mưa", "Mưa (điểm)")]:
+        ln = next((x for x in cum.splitlines() if x.strip().startswith(name)), "")
+        if "lệch TB" in ln:
+            parts = ln.split()
+            row[key] = parts[parts.index("TB") + 1]
+            row[key + " ngày"] = next((p.split("=")[1] for p in parts if p.startswith("ngày=")), "")
+    row["Kết luận"] = "ĐẠT" if cum.count("ĐẠT") - cum.count("CHƯA ĐẠT") >= 3 else "chưa đạt (xem chi tiết)"
+    return row
+
+
+def page_evidence():
+    runs = sorted([d for d in EVIDENCE.iterdir() if d.is_dir()], reverse=True) if EVIDENCE.exists() else []
+    with panel("ev_sum"):
+        st.html(ui.title("Bằng chứng giám sát dự báo so với Google Thời tiết", f"{len(runs)} lượt kiểm tra")
+                + "<p class='note'>Mỗi lượt (3 giờ/lần) chụp lại widget Google Thời tiết và dashboard, lưu toàn bộ số đã "
+                  "đọc và kết quả so sánh. Mục tiêu: sai số cộng dồn &lt; 10 % (nhiệt, ẩm) và &lt; 10 điểm (mưa), phủ "
+                  "≥ 4 ngày khác nhau. Nhiệt độ đo trong vỏ trạm nên cao hơn ngoài trời; số được ghi đúng, không bù trừ.</p>")
+        if not runs:
+            st.info("Chưa có lượt kiểm tra nào được lưu.")
+            return
+        st.html(ui.table(pd.DataFrame([_evidence_summary(d) for d in runs]).fillna("—")))
+    with panel("ev_run"):
+        pick = st.selectbox("Xem lượt", [d.name for d in runs], format_func=lambda n: n.replace("_", " "))
+        d = EVIDENCE / pick
+        shots = sorted(p for p in d.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
+        for i in range(0, len(shots), 2):
+            cols = st.columns(2)
+            for c, p in zip(cols, shots[i:i + 2]):
+                c.image(str(p), caption=EVIDENCE_SHOTS.get(p.stem, p.stem), width="stretch")
+        if (d / "note.txt").exists():
+            st.warning((d / "note.txt").read_text(encoding="utf-8"))
+        if (d / "check.txt").exists():
+            st.markdown("**Kết quả so sánh** (`check.txt`)")
+            st.code((d / "check.txt").read_text(encoding="utf-8"), language=None)
+        if (d / "google.json").exists():
+            import json as _json
+            g = _json.loads((d / "google.json").read_text(encoding="utf-8"))
+            st.markdown("**Số đọc từ Google** (`google.json`)" + (f": {g['source']}" if g.get("source") else ""))
+            st.html(ui.table(pd.DataFrame(g.get("hours", [])).rename(
+                columns={"t": "Giờ", "temp": "Nhiệt (°C)", "pop": "Khả năng mưa (%)"})))
+        for f in sorted(p for p in d.iterdir() if p.suffix == ".json"):
+            st.download_button(f"Tải {f.name}", f.read_bytes(), file_name=f"{pick}_{f.name}", key=f"dl{f.name}")
+
+
 {"Tổng quan": page_overview, "Biểu đồ": page_charts, "Dự báo": page_forecast, "Cảnh báo": page_alerts,
- "Thiết bị": page_device, "Mô hình": page_models}[page]()
+ "Thiết bị": page_device, "Mô hình": page_models, "Bằng chứng": page_evidence}[page]()
 
 if st.session_state.get("api_error"):
     st.warning(st.session_state.pop("api_error"))

@@ -4,7 +4,7 @@ import pytest
 
 from alert import (BUZZER_CONTINUOUS, BUZZER_INTERMITTENT, BUZZER_OFF, LED_RED_BLINK, AlertManager, RuleConfig,
                    RuleEngine)
-from edge_gas import FAULT_DISCONNECTED, FAULT_SATURATED, EdgeGas, Mq2FaultDetector, Mq2Params, mq2_convert
+from edge_gas import FAULT_DISCONNECTED, FAULT_NONE, FAULT_SATURATED, EdgeGas, Mq2FaultDetector, Mq2Params, mq2_convert
 from filters import Ewma, Median5, RingBuffer, dew_point, sea_level_pressure
 
 
@@ -137,3 +137,11 @@ def test_derived_quantities():
     assert dew_point(25.0, 100.0) == pytest.approx(25.0, abs=0.05)
     p0 = sea_level_pressure(1009.0, 28.0, 8.0)
     assert 1009.8 < p0 < 1010.1
+
+
+def test_mq2_steady_clean_air_is_not_a_fault():
+    """Không có gas thì MQ-2 nằm yên ở đáy ADC hàng giờ — đó là bình thường, không được báo lỗi (2026-12-16)."""
+    f = Mq2FaultDetector()
+    for _ in range(3600):  # 1 giờ, 1 mẫu/giây, cùng một giá trị
+        assert f.update(142.0) == FAULT_NONE
+    assert f.update(2900.0) == FAULT_NONE

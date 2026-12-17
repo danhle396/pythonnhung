@@ -1,16 +1,17 @@
 {
   "forecast_temp_1h": {
     "active": {
-      "model_ver": "fc-temp_1h-202611141832",
+      "model_ver": "fc-temp_1h-202612171144",
       "path": "models/forecast/temp_1h.json",
       "model": "GBDT",
       "metric_name": "MAE_test",
-      "metric_value": 0.2986697203022258,
+      "metric_value": 0.35844654657890423,
       "greater_is_better": false,
-      "data_hash": "8d177dfbfd711698",
-      "baseline_persistence_MAE": 0.592555632025694,
-      "created_at": "2026-11-14T18:32:20",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "baseline_persistence_MAE": 0.6765668230482376,
+      "created_at": "2026-12-17T11:44:19",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -36,21 +37,35 @@
         "baseline_persistence_MAE": 0.592555632025694,
         "created_at": "2026-11-14T18:32:20",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-temp_1h-202612171144",
+        "path": "models/forecast/temp_1h.json",
+        "model": "GBDT",
+        "metric_name": "MAE_test",
+        "metric_value": 0.35844654657890423,
+        "greater_is_better": false,
+        "data_hash": "1be3a3d0d9028fb4",
+        "baseline_persistence_MAE": 0.6765668230482376,
+        "created_at": "2026-12-17T11:44:19",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_temp_3h": {
     "active": {
-      "model_ver": "fc-temp_3h-202611141832",
+      "model_ver": "fc-temp_3h-202612171144",
       "path": "models/forecast/temp_3h.json",
       "model": "GBDT",
       "metric_name": "MAE_test",
-      "metric_value": 0.5380847358604849,
+      "metric_value": 0.6336383773999101,
       "greater_is_better": false,
-      "data_hash": "8d177dfbfd711698",
-      "baseline_persistence_MAE": 1.5588781830695113,
-      "created_at": "2026-11-14T18:32:29",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "baseline_persistence_MAE": 1.735474557921328,
+      "created_at": "2026-12-17T11:44:22",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -76,21 +91,35 @@
         "baseline_persistence_MAE": 1.5588781830695113,
         "created_at": "2026-11-14T18:32:29",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-temp_3h-202612171144",
+        "path": "models/forecast/temp_3h.json",
+        "model": "GBDT",
+        "metric_name": "MAE_test",
+        "metric_value": 0.6336383773999101,
+        "greater_is_better": false,
+        "data_hash": "1be3a3d0d9028fb4",
+        "baseline_persistence_MAE": 1.735474557921328,
+        "created_at": "2026-12-17T11:44:22",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_temp_6h": {
     "active": {
-      "model_ver": "fc-temp_6h-202611141832",
+      "model_ver": "fc-temp_6h-202612171144",
       "path": "models/forecast/temp_6h.json",
       "model": "GBDT",
       "metric_name": "MAE_test",
-      "metric_value": 0.6878015804959555,
+      "metric_value": 0.776710399441511,
       "greater_is_better": false,
-      "data_hash": "8d177dfbfd711698",
-      "baseline_persistence_MAE": 2.759279651296169,
-      "created_at": "2026-11-14T18:32:36",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "baseline_persistence_MAE": 2.992036569228919,
+      "created_at": "2026-12-17T11:44:23",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -116,21 +145,35 @@
         "baseline_persistence_MAE": 2.759279651296169,
         "created_at": "2026-11-14T18:32:36",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-temp_6h-202612171144",
+        "path": "models/forecast/temp_6h.json",
+        "model": "GBDT",
+        "metric_name": "MAE_test",
+        "metric_value": 0.776710399441511,
+        "greater_is_better": false,
+        "data_hash": "1be3a3d0d9028fb4",
+        "baseline_persistence_MAE": 2.992036569228919,
+        "created_at": "2026-12-17T11:44:23",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_hum_1h": {
     "active": {
-      "model_ver": "fc-hum_1h-202611141832",
+      "model_ver": "fc-hum_1h-202612171144",
       "path": "models/forecast/hum_1h.json",
       "model": "GBDT",
       "metric_name": "MAE_test",
-      "metric_value": 1.8703002839336327,
+      "metric_value": 2.186129076227687,
       "greater_is_better": false,
-      "data_hash": "8d177dfbfd711698",
-      "baseline_persistence_MAE": 2.9682266574902503,
-      "created_at": "2026-11-14T18:32:41",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "baseline_persistence_MAE": 3.399374473715867,
+      "created_at": "2026-12-17T11:44:24",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -156,21 +199,35 @@
         "baseline_persistence_MAE": 2.9682266574902503,
         "created_at": "2026-11-14T18:32:41",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-hum_1h-202612171144",
+        "path": "models/forecast/hum_1h.json",
+        "model": "GBDT",
+        "metric_name": "MAE_test",
+        "metric_value": 2.186129076227687,
+        "greater_is_better": false,
+        "data_hash": "1be3a3d0d9028fb4",
+        "baseline_persistence_MAE": 3.399374473715867,
+        "created_at": "2026-12-17T11:44:24",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_hum_3h": {
     "active": {
-      "model_ver": "fc-hum_3h-202611141832",
+      "model_ver": "fc-hum_3h-202612171144",
       "path": "models/forecast/hum_3h.json",
       "model": "GBDT",
       "metric_name": "MAE_test",
-      "metric_value": 3.241706786659629,
+      "metric_value": 3.7727130187172193,
       "greater_is_better": false,
-      "data_hash": "8d177dfbfd711698",
-      "baseline_persistence_MAE": 7.541427697484133,
-      "created_at": "2026-11-14T18:32:46",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "baseline_persistence_MAE": 8.50920245398773,
+      "created_at": "2026-12-17T11:44:25",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -196,21 +253,35 @@
         "baseline_persistence_MAE": 7.541427697484133,
         "created_at": "2026-11-14T18:32:46",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-hum_3h-202612171144",
+        "path": "models/forecast/hum_3h.json",
+        "model": "GBDT",
+        "metric_name": "MAE_test",
+        "metric_value": 3.7727130187172193,
+        "greater_is_better": false,
+        "data_hash": "1be3a3d0d9028fb4",
+        "baseline_persistence_MAE": 8.50920245398773,
+        "created_at": "2026-12-17T11:44:25",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_hum_6h": {
     "active": {
-      "model_ver": "fc-hum_6h-202611141832",
+      "model_ver": "fc-hum_6h-202612171144",
       "path": "models/forecast/hum_6h.json",
       "model": "GBDT",
       "metric_name": "MAE_test",
-      "metric_value": 3.954426643397886,
+      "metric_value": 4.4813695363321315,
       "greater_is_better": false,
-      "data_hash": "8d177dfbfd711698",
-      "baseline_persistence_MAE": 13.209681119522827,
-      "created_at": "2026-11-14T18:32:50",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "baseline_persistence_MAE": 14.589438229279441,
+      "created_at": "2026-12-17T11:44:26",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -236,20 +307,34 @@
         "baseline_persistence_MAE": 13.209681119522827,
         "created_at": "2026-11-14T18:32:50",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-hum_6h-202612171144",
+        "path": "models/forecast/hum_6h.json",
+        "model": "GBDT",
+        "metric_name": "MAE_test",
+        "metric_value": 4.4813695363321315,
+        "greater_is_better": false,
+        "data_hash": "1be3a3d0d9028fb4",
+        "baseline_persistence_MAE": 14.589438229279441,
+        "created_at": "2026-12-17T11:44:26",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_rain_1h": {
     "active": {
-      "model_ver": "fc-rain_1h-202611141832",
+      "model_ver": "fc-rain_1h-202612171144",
       "path": "models/forecast/rain_1h.json",
       "model": "GBDT",
       "metric_name": "F1_test",
-      "metric_value": 0.8301589800094443,
+      "metric_value": 0.8063956848391447,
       "greater_is_better": true,
-      "data_hash": "8d177dfbfd711698",
-      "created_at": "2026-11-14T18:32:52",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "created_at": "2026-12-17T11:44:27",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -273,20 +358,33 @@
         "data_hash": "8d177dfbfd711698",
         "created_at": "2026-11-14T18:32:52",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-rain_1h-202612171144",
+        "path": "models/forecast/rain_1h.json",
+        "model": "GBDT",
+        "metric_name": "F1_test",
+        "metric_value": 0.8063956848391447,
+        "greater_is_better": true,
+        "data_hash": "1be3a3d0d9028fb4",
+        "created_at": "2026-12-17T11:44:27",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_rain_3h": {
     "active": {
-      "model_ver": "fc-rain_3h-202611141832",
+      "model_ver": "fc-rain_3h-202612171144",
       "path": "models/forecast/rain_3h.json",
       "model": "GBDT",
       "metric_name": "F1_test",
-      "metric_value": 0.8331660812844958,
+      "metric_value": 0.8445926355465352,
       "greater_is_better": true,
-      "data_hash": "8d177dfbfd711698",
-      "created_at": "2026-11-14T18:32:54",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "created_at": "2026-12-17T11:44:28",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -310,20 +408,33 @@
         "data_hash": "8d177dfbfd711698",
         "created_at": "2026-11-14T18:32:54",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-rain_3h-202612171144",
+        "path": "models/forecast/rain_3h.json",
+        "model": "GBDT",
+        "metric_name": "F1_test",
+        "metric_value": 0.8445926355465352,
+        "greater_is_better": true,
+        "data_hash": "1be3a3d0d9028fb4",
+        "created_at": "2026-12-17T11:44:28",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   },
   "forecast_rain_6h": {
     "active": {
-      "model_ver": "fc-rain_6h-202611141832",
+      "model_ver": "fc-rain_6h-202612171144",
       "path": "models/forecast/rain_6h.json",
       "model": "GBDT",
       "metric_name": "F1_test",
-      "metric_value": 0.8509848406723729,
+      "metric_value": 0.8591482274565786,
       "greater_is_better": true,
-      "data_hash": "8d177dfbfd711698",
-      "created_at": "2026-11-14T18:32:55",
-      "promoted": true
+      "data_hash": "1be3a3d0d9028fb4",
+      "created_at": "2026-12-17T11:44:29",
+      "promoted": true,
+      "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
     },
     "history": [
       {
@@ -347,6 +458,18 @@
         "data_hash": "8d177dfbfd711698",
         "created_at": "2026-11-14T18:32:55",
         "promoted": true
+      },
+      {
+        "model_ver": "fc-rain_6h-202612171144",
+        "path": "models/forecast/rain_6h.json",
+        "model": "GBDT",
+        "metric_name": "F1_test",
+        "metric_value": 0.8591482274565786,
+        "greater_is_better": true,
+        "data_hash": "1be3a3d0d9028fb4",
+        "created_at": "2026-12-17T11:44:29",
+        "promoted": true,
+        "promoted_note": "17/12/2026 người dùng duyệt: bỏ áp suất, thêm Open-Meteo phát hành trước 1 ngày; test 2026 khác năm test của bản cũ (2025) nên không so trực tiếp metric_value"
       }
     ]
   }

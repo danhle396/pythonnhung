@@ -3979,16 +3979,6 @@
 	)
 	(wire
 		(pts
-			(xy 279.4 173.99) (xy 279.4 168.91)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4faee1ac-014b-441e-b595-63509eff5d65")
-	)
-	(wire
-		(pts
 			(xy 172.72 55.88) (xy 167.64 55.88)
 		)
 		(stroke
@@ -4186,16 +4176,6 @@
 			(type default)
 		)
 		(uuid "9e7afd72-e0f7-4179-b518-c5f0623adc5f")
-	)
-	(wire
-		(pts
-			(xy 279.4 181.61) (xy 279.4 186.69)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "9e8292e9-5342-4555-9127-c108bd3f8aa0")
 	)
 	(wire
 		(pts
@@ -7170,86 +7150,6 @@
 			(project "aiot_station_1layer"
 				(path "/ec367812-f669-4135-93e4-7e55309bf7a0"
 					(reference "J1")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "Device:C_Polarized")
-		(at 279.4 177.8 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "a01971e4-6346-475d-ba27-961e7c4d1668")
-		(property "Reference" "C1"
-			(at 281.94 170.18 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Value" "100uF 10V"
-			(at 281.94 185.42 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-		(property "Footprint" "Capacitor_THT:CP_Radial_D6.3mm_P2.50mm"
-			(at 279.4 177.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 279.4 177.8 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" ""
-			(at 279.4 177.8 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "2dd928cb-0630-4e51-aa7d-eb099ab6ad96")
-		)
-		(pin "2"
-			(uuid "eeab27b7-b918-4844-adfa-c65aaf129bdc")
-		)
-		(instances
-			(project "aiot_station_1layer"
-				(path "/ec367812-f669-4135-93e4-7e55309bf7a0"
-					(reference "C1")
 					(unit 1)
 				)
 			)

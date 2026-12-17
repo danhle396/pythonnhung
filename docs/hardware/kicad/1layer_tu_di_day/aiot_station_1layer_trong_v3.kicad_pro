@@ -360,8 +360,8 @@
     "legacy_lib_list": [],
     "top_level_sheets": [
       {
-        "filename": "aiot_station_1layer_trong_v2.kicad_sch",
-        "name": "aiot_station_1layer_trong_v2",
+        "filename": "aiot_station_1layer_trong_v3.kicad_sch",
+        "name": "aiot_station_1layer_trong_v3",
         "uuid": "00000000-0000-0000-0000-000000000000"
       }
     ]

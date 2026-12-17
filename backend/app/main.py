@@ -54,7 +54,9 @@ def start_scheduler(r):
     sch.add_job(evaluate_all, "interval", seconds=30, id="escalation")
     sch.add_job(r.alerts.check_offline, "interval", seconds=15, id="offline")
     sch.add_job(r.alerts.reminders, "interval", seconds=20, id="reminders")
-    sch.add_job(r.forecast.daily_summary, "cron", hour=6, minute=0, id="daily_summary")
+    # tóm tắt dự báo qua Telegram mỗi summary_every_h giờ (00:00, 03:00, … giờ địa phương); 24 = chỉ 06:00 như trước
+    hours = "6" if s.summary_every_h >= 24 else f"*/{s.summary_every_h}"
+    sch.add_job(r.forecast.daily_summary, "cron", hour=hours, minute=0, timezone=s.station_tz, id="summary")
     sch.start()
     threading.Timer(20, forecast_all).start()
     return sch

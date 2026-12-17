@@ -24,6 +24,7 @@ class ForecastService:
         self.notifier = notifier
         self._fc = None
         self._calib = None
+        self._nwp = None  # (lúc lấy, DataFrame)
         self.lock = threading.Lock()
         self.last_run: dict | None = None
 
@@ -36,30 +37,68 @@ class ForecastService:
     def reload(self):
         self._fc = None
 
-    def _open_meteo_recent(self):
-        from aiot_ml import features as fe
-        from aiot_ml.fetch_open_meteo import fetch_recent
-        om = fetch_recent(past_days=4, lat=self.s.station_lat, lon=self.s.station_lon)
-        now_local = pd.Timestamp.now(tz=self.s.station_tz).tz_localize(None).floor("h")
-        return fe.open_meteo_to_canonical(om.loc[:now_local])
+    STATION_COLS = ("temp_dht", "temp_bmp", "hum", "pressure_msl", "dew_point", "lux", "rain_level")
 
-    def build_input(self):
-        """Đầu vào mô hình nhiệt/ẩm (và mưa dự phòng) là quan trắc Open-Meteo (các giờ đã qua) tại toạ độ trạm.
+    def station_run(self, device_id: str) -> pd.DataFrame | None:
+        """Số đo thô của lượt chạy liên tục hiện tại (cột ts UTC + STATION_COLS), hoặc None.
 
-        Nhiệt độ/độ ẩm của trạm KHÔNG dùng làm đầu vào: trạm đặt trong nhà / sát mặt đất và chỉ ra ngoài trời từng đợt
-        ngắn. Riêng mức mưa YL-83 mới nhất được dùng để hiệu chỉnh xác suất mưa (ensemble_rain).
+        Lượt chạy bắt đầu sau khoảng mất dữ liệu cuối cùng > station_run_gap_min phút (rút nguồn, hết pin). Trạm im lặng
+        quá station_fresh_min phút thì lượt chạy coi như đã kết thúc → None (không dự báo từ số liệu cũ).
         """
-        if not self.s.use_open_meteo:
+        now = dt.datetime.now(dt.timezone.utc)
+        since = now - dt.timedelta(hours=self.s.station_input_hours)
+        cols = [getattr(Telemetry, c) for c in self.STATION_COLS]
+        with session_scope() as s:
+            rows = s.execute(select(Telemetry.ts, *cols).where(Telemetry.device_id == device_id, Telemetry.ts >= since)
+                             .order_by(Telemetry.ts)).all()
+        if not rows:
             return None
+        df = pd.DataFrame(rows, columns=["ts", *self.STATION_COLS])
+        df["ts"] = pd.to_datetime(df["ts"], utc=True)
+        if (pd.Timestamp(now) - df["ts"].iloc[-1]) > pd.Timedelta(minutes=self.s.station_fresh_min):
+            return None
+        new_run = df["ts"].diff() > pd.Timedelta(minutes=self.s.station_run_gap_min)
+        start = int(new_run.to_numpy().nonzero()[0][-1]) if new_run.any() else 0
+        return df.iloc[start:].reset_index(drop=True)
+
+    def build_input(self, device_id: str):
+        """Đầu vào mô hình nhiệt/ẩm (và mưa LightGBM dự phòng) = số đo của trạm trong lượt chạy liên tục hiện tại,
+        trung bình theo giờ (giờ địa phương), đã chuẩn hoá như Open-Meteo. Mô hình vẫn huấn luyện trên Open-Meteo
+        2021–2025; trạm chỉ là đầu vào. Lượt chạy ngắn hơn 24 h thì các đặc trưng trễ chưa có được điền như lúc huấn luyện.
+        """
+        if not self.s.use_station_input:
+            return None
+        run = self.station_run(device_id)
+        if run is None:
+            return None
+        from aiot_ml import features as fe
+        run.index = run.pop("ts").dt.tz_convert(self.s.station_tz).dt.tz_localize(None)
+        hourly = run.astype(float).resample("1h").mean()
+        lvl = run["rain_level"].astype(float)
+        wet_minute = ((lvl >= 1).astype(float).where(lvl.notna()).resample("1min").mean() > 0.5).astype(float)
+        wet_minutes = wet_minute.resample("1h").sum()
+        hourly["rain_level"] = (wet_minutes >= self.s.rain_wet_min_minutes).astype(float).where(hourly["hum"].notna()
+                                                                                              | hourly["rain_level"].notna())
+        can = fe.station_to_canonical(hourly)
+        if can[["temp", "hum", "pres"]].dropna().empty:
+            return None
+        return can
+
+    def nwp(self) -> pd.DataFrame | None:
+        """Dự báo số trị Open-Meteo (giờ địa phương), nhớ đệm nwp_cache_min phút; lỗi mạng → bản cũ nếu còn ≤ 6 giờ."""
+        if not self.s.use_nwp_input:
+            return None
+        now = time.time()
+        if self._nwp and now - self._nwp[0] < self.s.nwp_cache_min * 60:
+            return self._nwp[1]
+        from aiot_ml.fetch_open_meteo import fetch_nwp
         try:
-            om = self._open_meteo_recent()
+            df = fetch_nwp(lat=self.s.station_lat, lon=self.s.station_lon)
+            self._nwp = (now, df)
+            return df
         except Exception as e:
-            log.warning("Không lấy được Open-Meteo: %s", e)
-            return None
-        if len(om[["temp", "hum", "pres"]].dropna()) < self.forecaster().min_hours():
-            log.warning("Open-Meteo trả về quá ít giờ (%d)", len(om))
-            return None
-        return om
+            log.warning("Không lấy được dự báo Open-Meteo cho mô hình nhiệt/ẩm: %s", e)
+            return self._nwp[1] if self._nwp and now - self._nwp[0] < 6 * 3600 else None
 
     # ------------------------------------------------------------------ xác suất mưa (miễn phí)
     def _ensemble_members(self):
@@ -73,7 +112,8 @@ class ForecastService:
         return self._calib
 
     def station_rain_level(self, device_id: str) -> int | None:
-        """Mức mưa YL-83 mới nhất của trạm nếu số đo còn mới (≤ station_fresh_min phút), ngược lại None."""
+        """Mức mưa YL-83 mới nhất (máy chủ tính từ rain_raw lúc nhận, xem ingest.rain_level_from_mv)
+        nếu số đo còn mới (≤ station_fresh_min phút), ngược lại None."""
         since = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=self.s.station_fresh_min)
         with session_scope() as s:
             return s.scalars(select(Telemetry.rain_level).where(Telemetry.device_id == device_id, Telemetry.ts >= since)
@@ -157,10 +197,10 @@ class ForecastService:
         device_id = device_id or self.s.default_device_id
         with self.lock:
             t0 = time.perf_counter()
-            om = self.build_input()
+            st_in = self.build_input(device_id)
             items, t_local = [], None
-            if om is not None:
-                t_local, items = self.forecaster().predict(om, source="open-meteo")
+            if st_in is not None:
+                t_local, items = self.forecaster().predict(st_in, source="station", nwp=self.nwp())
             if t_local is None:
                 t_local = pd.Timestamp.now(tz=self.s.station_tz).tz_localize(None).floor("h")
             rain = self.ensemble_rain(device_id, pd.Timestamp(t_local))
@@ -170,11 +210,11 @@ class ForecastService:
                       for i in items if i.target == "rain_prob"]
                 items = [i for i in items if i.target != "rain_prob"] + rain + ml
             if not items:
-                log.warning("Bỏ qua lượt dự báo %s: không có dữ liệu Open-Meteo lẫn ensemble", device_id)
+                log.warning("Bỏ qua lượt dự báo %s: trạm không có lượt chạy đang hoạt động và không có ensemble", device_id)
                 self.last_run = {"device_id": device_id, "source": "unavailable", "items": [],
                                  "elapsed_ms": (time.perf_counter() - t0) * 1000}
                 return self.last_run
-            source = "+".join(x for x, ok in (("open-meteo", om is not None), ("ensemble", bool(rain))) if ok)
+            source = "+".join(x for x, ok in (("station", st_in is not None), ("ensemble", bool(rain))) if ok)
             issued = pd.Timestamp(t_local).tz_localize(self.s.station_tz).tz_convert("UTC").to_pydatetime()
             now = dt.datetime.now(dt.timezone.utc)
             with session_scope() as s:
@@ -208,21 +248,63 @@ class ForecastService:
                           for i in items],
                 "summary": " ".join(parts)[:60]}
 
+    @staticmethod
+    def _vn(x: float, nd: int = 1) -> str:
+        """Số kiểu Việt Nam: dấu phẩy thập phân."""
+        return f"{x:.{nd}f}".replace(".", ",")
+
+    def current_reading(self, device_id: str) -> dict | None:
+        """Số đo mới nhất của trạm (giờ địa phương), kể cả khi đã cũ — người gọi tự xét độ mới."""
+        with session_scope() as s:
+            row = s.execute(select(Telemetry.ts, Telemetry.temp_dht, Telemetry.hum, Telemetry.rain_level)
+                            .where(Telemetry.device_id == device_id).order_by(Telemetry.ts.desc()).limit(1)).first()
+        if row is None:
+            return None
+        ts = pd.Timestamp(row.ts)
+        ts = (ts.tz_localize("UTC") if ts.tzinfo is None else ts).tz_convert(self.s.station_tz)
+        return {"ts": ts, "temp": row.temp_dht, "hum": row.hum, "rain_level": row.rain_level}
+
     def daily_summary(self, device_id: str | None = None):
+        """Tin tóm tắt gửi Telegram (mỗi summary_every_h giờ): số đo hiện tại + dự báo theo giờ đồng hồ."""
         device_id = device_id or self.s.default_device_id
         p = self.run_once(device_id)
         it = {(i["target"], i["h"]): i for i in p["items"]}
-        lines = ["☀️ <b>Dự báo thời tiết sáng nay — VKU, Đà Nẵng</b>"]
-        for h in (1, 3, 6):
-            t, hu, r = it.get(("temp", h)), it.get(("hum", h)), it.get(("rain_prob", h))
-            if t:
-                lines.append(f"+{h}h: {t['value']:.1f}°C, ẩm {hu['value']:.0f}%" if hu else f"+{h}h: {t['value']:.1f}°C")
-                if r:
-                    lines[-1] += f", mưa {r['value'] * 100:.0f}%"
-        if not p["items"]:
-            lines.append("Chưa có dự báo: không lấy được dữ liệu Open-Meteo lẫn ensemble.")
-        lines.append(f"Nguồn dữ liệu: {p['source']}" + (" (xác suất mưa: ensemble hiệu chỉnh theo Google + trạm)"
-                                                         if p.get("rain_source") == "ensemble" else ""))
-        if self.notifier:
-            self.notifier.telegram("\n".join(lines))
-        return "\n".join(lines)
+        now = pd.Timestamp.now(tz=self.s.station_tz)
+        v = self._vn
+        lines = [f"🌤 <b>Thời tiết VKU, Đà Nẵng — {now:%H:%M %d/%m}</b>", ""]
+
+        cur = self.current_reading(device_id)
+        fresh = cur is not None and (now - cur["ts"]) <= pd.Timedelta(minutes=self.s.station_fresh_min)
+        if fresh:
+            parts = ([f"{v(cur['temp'])} °C"] if cur["temp"] is not None else []) \
+                + ([f"ẩm {v(cur['hum'], 0)} %"] if cur["hum"] is not None else []) \
+                + ([("đang mưa" if cur["rain_level"] >= 1 else "không mưa")] if cur["rain_level"] is not None else [])
+            lines.append("<b>Bây giờ</b> (đo tại trạm): " + " · ".join(parts))
+        elif cur is not None:
+            lines.append(f"<b>Bây giờ</b>: trạm không gửi số từ {cur['ts']:%H:%M %d/%m}")
+        else:
+            lines.append("<b>Bây giờ</b>: chưa có số đo của trạm")
+
+        if p["items"]:
+            issued = pd.Timestamp(p["ts"], unit="s", tz="UTC").tz_convert(self.s.station_tz)
+            lines += ["", "<b>Dự báo</b>"]
+            for h in (1, 3, 6):
+                t, hu, r = it.get(("temp", h)), it.get(("hum", h)), it.get(("rain_prob", h))
+                parts = ([f"{v(t['value'])} °C"] if t else []) + ([f"ẩm {v(hu['value'], 0)} %"] if hu else []) \
+                    + ([f"mưa {v(r['value'] * 100, 0)} %"] if r else [])
+                if parts:
+                    lines.append(f"{issued + pd.Timedelta(hours=h):%H:%M}: " + " · ".join(parts))
+            if not any(k[0] == "temp" for k in it):
+                lines.append("(Trạm không gửi số nên chưa có dự báo nhiệt và ẩm.)")
+        else:
+            lines += ["", "Chưa có dự báo: trạm không gửi số và không lấy được dự báo mưa."]
+        lines += ["", "<i>Nhiệt độ đo trong vỏ trạm, thường cao hơn ngoài trời vài độ do mạch điện toả nhiệt. "
+                      "Mưa là khả năng có mưa trong giờ đó.</i>"]
+        text = "\n".join(lines)
+        self.last_summary_sent = bool(self.notifier.telegram(text)) if self.notifier else False
+        return text
+
+    def send_weather_now(self, device_id: str | None = None) -> dict:
+        """Nút "Gửi thời tiết qua Telegram" trên dashboard: gửi ngay tin giống tin 3 giờ/lần."""
+        text = self.daily_summary(device_id)
+        return {"sent": self.last_summary_sent, "text": text}

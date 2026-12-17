@@ -129,3 +129,46 @@ def test_no_c_sources_left():
     bad = [p for p in FW.rglob("*") if p.suffix in (".c", ".cpp", ".h", ".ino", ".ini") and "build" not in p.parts]
     assert not bad, bad
 
+
+
+def test_keepalive_pings_while_publishing_often():
+    """Gửi QoS 0 dày hơn keepalive/2 (trạm: 5 s, keepalive 15 s) vẫn phải ping để broker trả lời; trước đây trạm
+    không ping, không nhận gì và tự ngắt sau 1,5×keepalive (mỗi 22–23 s). Thu nhỏ: keepalive 1 s, gửi mỗi 0,2 s."""
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(1)
+    port = srv.getsockname()[1]
+    pings = []
+    stop = threading.Event()
+
+    def broker():
+        conn, _ = srv.accept()
+        _read_packet(conn)
+        conn.sendall(b"\x20\x02\x00\x00")
+        conn.settimeout(0.2)
+        while not stop.is_set():
+            try:
+                h, _ = _read_packet(conn)
+            except (socket.timeout, IndexError, OSError):
+                continue
+            if h == 0xC0:
+                pings.append(time.time())
+                conn.sendall(b"\xd0\x00")
+        conn.close()
+
+    th = threading.Thread(target=broker, daemon=True)
+    th.start()
+    c = MQTTClient("st-ka", "127.0.0.1", port, "station01", "pw", keepalive=1, timeout_s=2)
+    c.connect()
+    t_end = time.time() + 3.5  # > 2 lần ngưỡng ngắt 1,5 s
+    try:
+        while time.time() < t_end:
+            c.publish("vku/aiot/st/telemetry", '{"x":1}')
+            c.check_msg()  # ném MQTTException("keepalive timeout") nếu không ping
+            time.sleep(0.2)
+    finally:
+        stop.set()
+        c.close()
+        th.join(2)
+    assert len(pings) >= 3, pings
+    assert len(pings) <= 8, "không được ping dồn dập mỗi vòng lặp"
