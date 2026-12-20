@@ -61,6 +61,9 @@ class Settings(BaseSettings):
     # Dự báo số trị Open-Meteo (miễn phí) cho đặc trưng nwp_* của mô hình nhiệt/ẩm: mức thay đổi nhiệt/ẩm, mây, mưa
     # dự báo 1/3/6 giờ tới, để dự báo đi trước thay đổi thời tiết. Lấy lại sau nwp_cache_min phút.
     use_nwp_input: bool = True
+    # Trạm không gửi số (không có lượt chạy đang hoạt động): mô hình nhiệt/ẩm lấy đầu vào từ số Open-Meteo theo giờ của
+    # 48 giờ gần nhất (đúng loại dữ liệu mô hình đã học), nguồn ghi "open-meteo". Nhiệt khi đó là nhiệt ngoài trời.
+    use_openmeteo_fallback: bool = True
     summary_every_h: int = 3  # gửi tóm tắt dự báo qua Telegram mỗi N giờ; 24 = một lần lúc 06:00
     nwp_cache_min: int = 30
     # Xác suất mưa: Open-Meteo Ensemble (miễn phí) + hiệu chỉnh học bắt chước số Google nhập tay + trạm (YL-83)

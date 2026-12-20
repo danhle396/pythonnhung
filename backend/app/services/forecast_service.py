@@ -25,6 +25,7 @@ class ForecastService:
         self._fc = None
         self._calib = None
         self._nwp = None  # (lúc lấy, DataFrame)
+        self._om = None  # (lúc lấy, DataFrame) số Open-Meteo gần đây, đầu vào dự phòng khi trạm không gửi số
         self.lock = threading.Lock()
         self.last_run: dict | None = None
 
@@ -81,6 +82,35 @@ class ForecastService:
                                                                                               | hourly["rain_level"].notna())
         can = fe.station_to_canonical(hourly)
         if can[["temp", "hum", "pres"]].dropna().empty:
+            return None
+        return can
+
+    def _openmeteo_recent(self) -> pd.DataFrame | None:
+        """Số Open-Meteo theo giờ 3 ngày gần nhất (Forecast API, past_days), nhớ đệm nwp_cache_min phút."""
+        now = time.time()
+        if self._om and now - self._om[0] < self.s.nwp_cache_min * 60:
+            return self._om[1]
+        from aiot_ml.fetch_open_meteo import fetch_recent
+        try:
+            df = fetch_recent(past_days=3)
+            self._om = (now, df)
+            return df
+        except Exception as e:  # noqa: BLE001
+            log.warning("Không lấy được số Open-Meteo gần đây: %s", e)
+            return self._om[1] if self._om and now - self._om[0] < 6 * 3600 else None
+
+    def openmeteo_input(self) -> pd.DataFrame | None:
+        """Đầu vào dự phòng khi trạm không gửi số: số Open-Meteo theo giờ tới giờ hiện tại (không lấy giờ tương lai),
+        chuẩn hoá như dữ liệu huấn luyện (open_meteo_to_canonical). Mô hình vốn học trên Open-Meteo nên không cần đổi."""
+        if not self.s.use_openmeteo_fallback:
+            return None
+        df = self._openmeteo_recent()
+        if df is None or df.empty:
+            return None
+        from aiot_ml import features as fe
+        t_now = pd.Timestamp.now(tz=self.s.station_tz).tz_localize(None).floor("h")
+        can = fe.open_meteo_to_canonical(df[df.index <= t_now])
+        if len(can[["temp", "hum"]].dropna()) < self.forecaster().min_hours():
             return None
         return can
 
@@ -197,10 +227,12 @@ class ForecastService:
         device_id = device_id or self.s.default_device_id
         with self.lock:
             t0 = time.perf_counter()
-            st_in = self.build_input(device_id)
+            st_in, src_in = self.build_input(device_id), "station"
+            if st_in is None:  # trạm không gửi số → vẫn dự báo nhiệt/ẩm từ số Open-Meteo gần đây
+                st_in, src_in = self.openmeteo_input(), "open-meteo"
             items, t_local = [], None
             if st_in is not None:
-                t_local, items = self.forecaster().predict(st_in, source="station", nwp=self.nwp())
+                t_local, items = self.forecaster().predict(st_in, source=src_in, nwp=self.nwp())
             if t_local is None:
                 t_local = pd.Timestamp.now(tz=self.s.station_tz).tz_localize(None).floor("h")
             rain = self.ensemble_rain(device_id, pd.Timestamp(t_local))
@@ -214,7 +246,7 @@ class ForecastService:
                 self.last_run = {"device_id": device_id, "source": "unavailable", "items": [],
                                  "elapsed_ms": (time.perf_counter() - t0) * 1000}
                 return self.last_run
-            source = "+".join(x for x, ok in (("station", st_in is not None), ("ensemble", bool(rain))) if ok)
+            source = "+".join(x for x, ok in ((src_in, st_in is not None), ("ensemble", bool(rain))) if ok)
             issued = pd.Timestamp(t_local).tz_localize(self.s.station_tz).tz_convert("UTC").to_pydatetime()
             now = dt.datetime.now(dt.timezone.utc)
             with session_scope() as s:
@@ -295,7 +327,10 @@ class ForecastService:
                 if parts:
                     lines.append(f"{issued + pd.Timedelta(hours=h):%H:%M}: " + " · ".join(parts))
             if not any(k[0] == "temp" for k in it):
-                lines.append("(Trạm không gửi số nên chưa có dự báo nhiệt và ẩm.)")
+                lines.append("(Trạm không gửi số và không lấy được số Open-Meteo nên chưa có dự báo nhiệt và ẩm.)")
+            elif p["source"].startswith("open-meteo"):
+                lines.append("(Trạm không gửi số: nhiệt và ẩm dự báo từ số Open-Meteo, là nhiệt ngoài trời nên "
+                             "thường thấp hơn số đo trong vỏ trạm.)")
         else:
             lines += ["", "Chưa có dự báo: trạm không gửi số và không lấy được dự báo mưa."]
         lines += ["", "<i>Nhiệt độ đo trong vỏ trạm, thường cao hơn ngoài trời vài độ do mạch điện toả nhiệt. "

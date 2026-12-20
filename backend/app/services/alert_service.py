@@ -12,6 +12,15 @@ from app.core.config import Settings
 from app.db.models import Alert, Device, Notification, Telemetry
 from app.db.session import as_utc, session_scope
 
+
+def fmt_duration(sec: float) -> str:
+    """22 → 'khoảng 22 giây'; 300 → 'khoảng 5 phút'; 5700 → 'khoảng 1 giờ 35 phút'."""
+    sec = max(0, round(sec))
+    if sec < 60:
+        return f"khoảng {sec} giây"
+    m = round(sec / 60)
+    return f"khoảng {m} phút" if m < 60 else f"khoảng {m // 60} giờ" + (f" {m % 60} phút" if m % 60 else "")
+
 log = logging.getLogger(__name__)
 
 
@@ -64,7 +73,7 @@ class AlertService:
         channels = []
         if a.type == "test":
             return []
-        if a.type in ("device_offline", "device_online", "sensor_fault"):
+        if a.type in ("device_offline", "device_down", "device_online", "sensor_fault"):
             channels = ["telegram"]
         elif a.level >= 3:
             channels = ["telegram", "email"]
@@ -184,16 +193,37 @@ class AlertService:
         back = []
         with session_scope() as s:
             for dev in device_ids:
-                off = s.scalars(select(Alert).where(Alert.device_id == dev, Alert.type == "device_offline",
-                                                    Alert.resolved_at.is_(None)).order_by(Alert.ts.desc())).all()
+                opened = s.scalars(select(Alert).where(Alert.device_id == dev,
+                                                       Alert.type.in_(("device_offline", "device_down")),
+                                                       Alert.resolved_at.is_(None)).order_by(Alert.ts.desc())).all()
+                off = [o for o in opened if o.type == "device_offline"]
                 if not off:
                     continue
-                for o in off:
+                for o in opened:
                     o.resolved_at = now
-                mins = (now - as_utc(off[0].ts)).total_seconds() / 60
-                row = Alert(device_id=dev, ts=now, type="device_online", level=0, prev_level=None, cause=["reconnect"],
-                            source="cloud", message=f"Mất kết nối khoảng {mins:.0f} phút "
-                                                    f"(từ {as_utc(off[0].ts).astimezone(self.notifier.tz):%H:%M %d/%m}).")
+                # Mất từ lúc nhận số cuối cùng (không phải lúc broker báo, vì broker có thể báo trễ ~20 s)
+                first_off = as_utc(off[-1].ts)
+                last = s.scalars(select(Telemetry.ts).where(Telemetry.device_id == dev, Telemetry.ts <= first_off)
+                                 .order_by(Telemetry.ts.desc()).limit(1)).first()
+                start = min(as_utc(last), first_off) if last is not None else first_off
+                lost = (now - start).total_seconds()
+                since = f"{fmt_duration(lost)} (từ {start.astimezone(self.notifier.tz):%H:%M:%S %d/%m})"
+                # 3 mức (người dùng đặt 2026-12-17): < offline_after_s (1 phút) = Wi-Fi chập chờn;
+                # 1–10 phút = chưa rõ; > station_run_gap_min (10 phút) = hết pin hoặc rút nguồn
+                if lost < self.s.offline_after_s:  # trạm tự nối lại sau 22,5 s khi Wi-Fi chập chờn
+                    cause, msg = ["reconnect", "short"], (
+                        f"Mất kết nối ngắn {since}. Nguyên nhân: Wi-Fi chập chờn (dưới "
+                        f"{fmt_duration(self.s.offline_after_s).removeprefix('khoảng ')}), lượt pin vẫn tiếp tục.")
+                elif lost < self.s.station_run_gap_min * 60:
+                    cause, msg = ["reconnect", "medium"], (
+                        f"Mất kết nối {since}. Nguyên nhân chưa rõ: mất Wi-Fi lâu hoặc trạm khởi động lại "
+                        f"(1–{self.s.station_run_gap_min} phút); lượt pin vẫn tiếp tục.")
+                else:  # lâu: trạm đã tắt (hết pin, rút nguồn) rồi được bật lại
+                    cause, msg = ["reconnect", "long"], (
+                        f"Mất kết nối lâu {since}. Nguyên nhân: hết pin hoặc rút nguồn (quá "
+                        f"{self.s.station_run_gap_min} phút); bắt đầu lượt pin mới.")
+                row = Alert(device_id=dev, ts=now, type="device_online", level=0, prev_level=None, cause=cause,
+                            source="cloud", message=msg)
                 s.add(row)
                 s.flush()
                 s.expunge(row)
@@ -230,7 +260,41 @@ class AlertService:
                     newly.append(d.id)
         for dev in newly:
             self.device_offline(dev, reason=f"Không nhận dữ liệu > {self.s.offline_after_s} s")
+        self.check_long_offline(now)
         return newly
+
+    def check_long_offline(self, now=None):
+        """Mất kết nối quá station_run_gap_min phút (mốc chốt lượt pin) → báo thêm một tin: hết pin hoặc rút nguồn.
+        Wi-Fi chập chờn chỉ làm mất vài chục giây (trạm tự nối lại sau 22,5 s), nên mất lâu hơn mốc này là trạm đã tắt."""
+        now = now or dt.datetime.now(dt.timezone.utc)
+        gap = dt.timedelta(minutes=self.s.station_run_gap_min)
+        rows = []
+        with session_scope() as s:
+            for d in s.scalars(select(Device).where(Device.status == "offline")):
+                if d.last_seen is None or now - as_utc(d.last_seen) < gap:
+                    continue
+                open_off = s.scalars(select(Alert).where(Alert.device_id == d.id, Alert.type == "device_offline",
+                                                         Alert.resolved_at.is_(None))).first()
+                open_down = s.scalars(select(Alert).where(Alert.device_id == d.id, Alert.type == "device_down",
+                                                          Alert.resolved_at.is_(None))).first()
+                if open_off is None or open_down is not None:
+                    continue
+                seen = as_utc(d.last_seen)
+                row = Alert(device_id=d.id, ts=now, type="device_down", level=1, prev_level=None, cause=["long_offline"],
+                            source="cloud",
+                            message=f"Trạm đã mất kết nối {fmt_duration((now - seen).total_seconds())} "
+                                    f"(lần cuối nhận số lúc {seen.astimezone(self.notifier.tz):%H:%M:%S %d/%m}), quá "
+                                    f"{self.s.station_run_gap_min} phút. Nguyên nhân: hết pin hoặc rút nguồn "
+                                    f"(Wi-Fi chập chờn chỉ mất vài chục giây). Lượt pin kết thúc lúc "
+                                    f"{seen.astimezone(self.notifier.tz):%H:%M:%S}; khi trạm chạy lại là lượt mới.")
+                s.add(row)
+                s.flush()
+                s.expunge(row)
+                rows.append(row)
+        for row in rows:
+            self.hub.publish_threadsafe("alert", self.to_dict(row))
+            self.dispatch(row)
+        return rows
 
     @staticmethod
     def to_dict(a: Alert) -> dict:

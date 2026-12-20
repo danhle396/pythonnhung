@@ -153,3 +153,33 @@ def test_evidence_page_shows_saved_runs(tmp_path, monkeypatch):
     html = " ".join(h.proto.body for h in at.html)
     assert "11.34" in html and "9.56" in html and "chưa đạt" in html
     assert len(at.get("image")) == 1 and "CHƯA ĐẠT" in at.code[0].value
+
+
+def test_connection_events_have_own_labels():
+    """Tin mất/có lại kết nối không mang nhãn "1 · Chú ý" của thang cảnh báo khí."""
+    alerts = [dict(FIX["/api/alerts"][0], id=901, type="device_offline", level=1, source="cloud", cause=["lwt"],
+                   message="Lần cuối nhận số lúc 14:46:01 17/12.", ts="2026-12-17T07:46:25+00:00"),
+              dict(FIX["/api/alerts"][0], id=902, type="device_online", level=0, source="cloud", cause=["reconnect"],
+                   message="Mất kết nối khoảng 26 giây (từ 14:46:00 17/12).", ts="2026-12-17T07:46:26+00:00"),
+              dict(FIX["/api/alerts"][0], id=903, type="gas", level=1, source="edge", cause=["gas_ppm>300"],
+                   gas_ppm=350.0, ts="2026-12-17T07:50:00+00:00")]
+    with mock.patch.dict(FIX, {"/api/alerts": alerts}):
+        at = st_testing.AppTest.from_file(APP, default_timeout=60)
+        at.query_params["page"] = "alerts"
+        at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    rows = [h.proto.body for h in at.html if "alert-row" in h.proto.body]
+    off = next(r for r in rows if "Trạm mất kết nối" in r)
+    on = next(r for r in rows if "Trạm có lại kết nối" in r)  # cấp 0 vẫn hiện dù bộ lọc mặc định là 1–3
+    gas = next(r for r in rows if "gas" in r)
+    assert "🔴 Mất kết nối" in off and "Chú ý" not in off and "14:46:01" in off
+    assert "🟢 Có lại kết nối" in on and "26 giây" in on
+    assert "1 · Chú ý" in gas and "350 ppm" in gas
+    # Bộ lọc có nhãn kết nối; bỏ chọn "Mất kết nối" thì tin đó biến mất, tin khí và tin có lại kết nối vẫn còn
+    ms = at.multiselect[0]
+    assert "🔴 Mất kết nối" in ms.options and "🪫 Mất kết nối lâu" in ms.options and "🟢 Có lại kết nối" in ms.options and "⚠ Cảm biến lỗi" in ms.options
+    with mock.patch.dict(FIX, {"/api/alerts": alerts}):
+        ms.unselect("device_offline").run()
+    rows = [h.proto.body for h in at.html if "alert-row" in h.proto.body]
+    assert not any("Trạm mất kết nối" in r for r in rows)
+    assert any("Trạm có lại kết nối" in r for r in rows) and any("350 ppm" in r for r in rows)

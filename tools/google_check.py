@@ -11,7 +11,8 @@ Không lấy dữ liệu từ Google: số Google do người/Claude đọc trê
 > RUN_GAP_MIN phút (cùng quy ước station_run_gap_min của backend). Mỗi lượt báo sai số riêng; sai số chung gộp mọi
 giờ của mọi lượt rồi lấy trung bình. Chỉ ghi "ĐẠT" khi lệch TB < LIMIT VÀ các cặp so sánh phủ ≥ MIN_DAYS ngày khác
 nhau (tính theo ngày của giờ được dự báo, giờ địa phương). Cột run = giờ bắt đầu lượt pin (giờ địa phương);
-để trống nếu lúc kiểm tra trạm không gửi số (dự báo mưa khi đó chỉ từ ensemble).
+để trống nếu lúc kiểm tra trạm không gửi số (dự báo mưa khi đó chỉ từ ensemble; nhiệt/ẩm từ số Open-Meteo, từ
+18/12/2026). Nhiệt/ẩm lúc trạm không gửi số chỉ báo riêng, không tính vào cộng dồn (không phải dự báo từ trạm).
 """
 from __future__ import annotations
 
@@ -86,15 +87,20 @@ def report(rows: list[dict]) -> None:
 
     keys = sorted({r.get("run") or "" for r in rows}, key=lambda k: (k == "", k))
     for k in keys:
-        print(f"Lượt pin từ {k.replace('T', ' ')}:" if k else "Lúc trạm không gửi số (mưa chỉ từ ensemble):")
+        print(f"Lượt pin từ {k.replace('T', ' ')}:" if k else
+              "Lúc trạm không gửi số (mưa từ ensemble; nhiệt/ẩm từ Open-Meteo, không tính vào cộng dồn):")
         line(k, [r for r in rows if (r.get("run") or "") == k], False)
     print(f"Cộng dồn mọi lượt (đạt khi lệch TB < {LIMIT:g} và đủ {MIN_DAYS} ngày khác nhau):")
-    line("all", rows, True)
+    # nhiệt/ẩm lúc trạm không gửi số dự báo từ Open-Meteo (nhiệt ngoài trời), không phải từ trạm → không cộng dồn
+    line("all", [r for r in rows if r.get("run") or r["target"] == "rain_prob"], True)
 
 
 def assign(rows: list[dict], now: dt.datetime) -> None:
-    """Gán lượt pin cho dòng mới và dòng cũ chưa có cột run, từ số đo theo phút của trạm."""
-    todo = [r for r in rows if r.get("run") is None]
+    """Gán lượt pin cho dòng mới và dòng chưa có lượt (run trống), từ số đo theo phút của trạm.
+
+    Dòng trống được gán lại mỗi lần: lúc kiểm tra, số đo mới nhất có thể chưa tới (đồng hồ trạm chậm, như sau lần nối
+    lại 01:39 ngày 18/12 đồng hồ lùi ~200 s) nên dòng bị coi nhầm là "trạm không gửi số"."""
+    todo = [r for r in rows if r.get("run") in (None, "")]
     if todo:
         first = min(dt.datetime.fromisoformat(r["checked_at"]) for r in todo).replace(tzinfo=TZ)
         runs = runs_since(first - dt.timedelta(hours=72), now)

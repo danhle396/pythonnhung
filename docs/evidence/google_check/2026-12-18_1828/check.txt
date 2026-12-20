@@ -1,0 +1,24 @@
+Lượt pin từ 2026-12-16 22:52:
+  Nhiệt độ (%)   n=   6  ngày=2  lệch TB   5.44  lớn nhất   9.70
+  Độ ẩm (%)      n=   1  ngày=1  lệch TB   1.55  lớn nhất   1.55
+  Mưa (điểm)     n=   6  ngày=2  lệch TB  13.97  lớn nhất  25.00
+Lượt pin từ 2026-12-17 10:26:
+  Nhiệt độ (%)   n=   9  ngày=1  lệch TB  18.29  lớn nhất  22.48
+  Độ ẩm (%)      n=   2  ngày=1  lệch TB   9.85  lớn nhất  11.50
+  Mưa (điểm)     n=  12  ngày=1  lệch TB   8.79  lớn nhất  27.26
+Lượt pin từ 2026-12-17 21:54:
+  Nhiệt độ (%)   n=   6  ngày=1  lệch TB  24.13  lớn nhất  28.48
+  Độ ẩm (%)      n=   1  ngày=1  lệch TB  13.92  lớn nhất  13.92
+  Mưa (điểm)     n=   6  ngày=1  lệch TB   6.45  lớn nhất  10.00
+Lượt pin từ 2026-12-18 12:36:
+  Nhiệt độ (%)   n=   6  ngày=2  lệch TB  21.37  lớn nhất  26.00
+  Độ ẩm (%)      n=   1  ngày=1  lệch TB  15.86  lớn nhất  15.86
+  Mưa (điểm)     n=   6  ngày=2  lệch TB  11.37  lớn nhất  30.72
+Lúc trạm không gửi số (mưa từ ensemble; nhiệt/ẩm từ Open-Meteo, không tính vào cộng dồn):
+  Nhiệt độ (%)   chưa có cặp so sánh
+  Độ ẩm (%)      chưa có cặp so sánh
+  Mưa (điểm)     n=   3  ngày=1  lệch TB   1.99  lớn nhất   3.34
+Cộng dồn mọi lượt (đạt khi lệch TB < 10 và đủ 4 ngày khác nhau):
+  Nhiệt độ (%)   n=  27  ngày=4  lệch TB  17.42  lớn nhất  28.48  CHƯA ĐẠT
+  Độ ẩm (%)      n=   5  ngày=2  lệch TB  10.21  lớn nhất  15.86  CHƯA ĐẠT
+  Mưa (điểm)     n=  33  ngày=4  lệch TB   9.15  lớn nhất  30.72  ĐẠT

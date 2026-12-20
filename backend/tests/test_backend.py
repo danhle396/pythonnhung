@@ -1,5 +1,6 @@
 import datetime as dt
 import json
+import re
 import time
 
 import numpy as np
@@ -79,7 +80,9 @@ def test_offline_and_reconnect_notified_once(app_client):
     for k in range(3):
         m.flush([x for x in [m.handle("vku/aiot/station01/telemetry", tel(70001 + k))] if x])
     back = [x["text"] for x in sent[n0 + 1:]]
-    assert len(back) == 1 and "Trạm có lại kết nối" in back[0] and "Mất kết nối khoảng" in back[0], back
+    assert len(back) == 1 and "Trạm có lại kết nối" in back[0] and "Mất kết nối ngắn khoảng" in back[0], back
+    assert "khoảng 0 phút" not in back[0] and re.search(r"khoảng \d+ giây \(từ \d\d:\d\d:\d\d", back[0]), back[0]
+    assert "Wi-Fi chập chờn (dưới 1 phút)" in back[0] and "hết pin" not in back[0]
     types = [x["type"] for x in app_client.get("/api/alerts", params={"device_id": "station01"}).json()]
     assert "device_online" in types
 
@@ -552,3 +555,108 @@ def test_send_weather_button(app_client, token, monkeypatch):
     assert sent == [res.json()["text"]] and "Bây giờ</b> (đo tại trạm):" in sent[0]
     monkeypatch.setattr(r.notifier, "telegram", lambda text, alert_id=None: False)
     assert app_client.post("/api/notify/weather/station01", headers=token).status_code == 502
+
+
+def test_fmt_duration_seconds_minutes_hours():
+    """Mất kết nối ngắn ghi bằng giây, không ghi "0 phút" (lỗi 17/12 14:07: Wi-Fi nghẽn 22 s)."""
+    from app.services.alert_service import fmt_duration
+    assert fmt_duration(0.6) == "khoảng 1 giây" and fmt_duration(22.4) == "khoảng 22 giây"
+    assert fmt_duration(59) == "khoảng 59 giây" and fmt_duration(61) == "khoảng 1 phút"
+    assert fmt_duration(300) == "khoảng 5 phút" and fmt_duration(3600) == "khoảng 1 giờ"
+    assert fmt_duration(5700) == "khoảng 1 giờ 35 phút"
+
+
+def test_long_offline_reported_as_power_loss(app_client):
+    """Mất kết nối quá station_run_gap_min (10 phút) → thêm đúng một tin "hết pin hoặc rút nguồn";
+    khi có lại kết nối, tin ghi mất lâu và bắt đầu lượt pin mới."""
+    import datetime as dt
+    from app.db.models import Alert
+    from app.db.session import session_scope
+    r = rt()
+    m, sent = r.mqtt, r.notifier.sent
+    m.flush([x for x in [m.handle("vku/aiot/station01/telemetry", tel(80000))] if x])
+    m.handle("vku/aiot/station01/status", json.dumps({"state": "offline"}).encode())
+    n0 = len(sent)
+    now = dt.datetime.now(dt.timezone.utc)
+    assert r.alerts.check_long_offline(now + dt.timedelta(minutes=5)) == []  # chưa tới 10 phút
+    later = now + dt.timedelta(minutes=11)
+    assert len(r.alerts.check_long_offline(later)) == 1
+    assert r.alerts.check_long_offline(later + dt.timedelta(minutes=5)) == []  # không báo lặp
+    down = [x["text"] for x in sent[n0:]]
+    assert len(down) == 1 and "hết pin hoặc rút nguồn" in down[0] and "quá 10 phút" in down[0], down
+    with session_scope() as s:  # giả lập đã mất 15 phút
+        for a in s.query(Alert).filter(Alert.type == "device_offline", Alert.resolved_at.is_(None)):
+            a.ts = now - dt.timedelta(minutes=15)
+    m.flush([x for x in [m.handle("vku/aiot/station01/telemetry", tel(80001))] if x])
+    back = [x["text"] for x in sent[n0 + 1:]]
+    assert len(back) == 1 and "Mất kết nối lâu" in back[0] and "lượt pin mới" in back[0], back
+    with session_scope() as s:
+        assert s.query(Alert).filter(Alert.type.in_(("device_offline", "device_down")),
+                                     Alert.resolved_at.is_(None)).count() == 0
+
+
+def test_reconnect_after_few_minutes_is_unclear_cause(app_client):
+    """Mất 1–10 phút: không nói chắc là Wi-Fi hay hết pin; lượt pin vẫn tiếp tục, không có tin 🪫."""
+    import datetime as dt
+    from app.db.models import Alert
+    from app.db.session import session_scope
+    r = rt()
+    m, sent = r.mqtt, r.notifier.sent
+    m.flush([x for x in [m.handle("vku/aiot/station01/telemetry", tel(90000))] if x])
+    m.handle("vku/aiot/station01/status", json.dumps({"state": "offline"}).encode())
+    n0 = len(sent)
+    with session_scope() as s:
+        for a in s.query(Alert).filter(Alert.type == "device_offline", Alert.resolved_at.is_(None)):
+            a.ts = dt.datetime.now(dt.timezone.utc) - dt.timedelta(minutes=5)
+    m.flush([x for x in [m.handle("vku/aiot/station01/telemetry", tel(90001))] if x])
+    back = [x["text"] for x in sent[n0:]]
+    assert len(back) == 1 and "Nguyên nhân chưa rõ" in back[0] and "khoảng 5 phút" in back[0], back
+    assert "hết pin" not in back[0] and "Wi-Fi chập chờn" not in back[0] and "lượt pin vẫn tiếp tục" in back[0]
+
+
+def _open_meteo_recent(hours_past=60, hours_future=24, temp=27.0):
+    """Số Open-Meteo giả theo giờ địa phương (giống fetch_recent), có cả giờ tương lai để kiểm tra không bị dùng."""
+    import numpy as np
+    import pandas as pd
+    t0 = pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").tz_localize(None).floor("h")
+    idx = pd.date_range(t0 - pd.Timedelta(hours=hours_past), t0 + pd.Timedelta(hours=hours_future), freq="h")
+    k = np.arange(len(idx))
+    tt = temp + 3 * np.sin(2 * np.pi * (idx.hour.values - 9) / 24)
+    tt = np.where(idx > t0, 99.0, tt)  # giờ tương lai: số vô lý, nếu bị dùng thì dự báo sẽ lộ ra
+    return pd.DataFrame({"temperature_2m": tt, "relative_humidity_2m": 75 + 0 * k, "dew_point_2m": tt - 4,
+                         "surface_pressure": 1010.0, "pressure_msl": 1011.0, "precipitation": 0.0, "rain": 0.0,
+                         "shortwave_radiation": 0.0, "cloud_cover": 50.0}, index=pd.DatetimeIndex(idx, name="time"))
+
+
+def test_forecast_from_open_meteo_when_station_offline(app_client, monkeypatch):
+    """Trạm không gửi số (hết pin 18/12 05:02) → vẫn dự báo nhiệt/ẩm, đầu vào là số Open-Meteo tới giờ hiện tại."""
+    import pandas as pd
+    r = rt()
+    monkeypatch.setattr(r.forecast.s, "use_station_input", True)
+    monkeypatch.setattr(r.forecast.s, "use_openmeteo_fallback", True)
+    monkeypatch.setattr(r.forecast, "_openmeteo_recent", lambda: _open_meteo_recent())
+    _station_run(r.mqtt, 10, end_ago_s=40 * 60)  # lượt pin đã kết thúc 40 phút trước
+    p = r.forecast.run_once("station01")
+    assert p["source"] == "open-meteo"
+    get = {(i["target"], i["h"]): i["value"] for i in p["items"]}
+    for h in (1, 3, 6):
+        assert ("temp", h) in get and ("hum", h) in get
+        assert 15 < get[("temp", h)] < 40, "không dùng số giờ tương lai (99 °C)"
+    t0 = pd.Timestamp.now(tz="Asia/Ho_Chi_Minh").tz_localize(None).floor("h")
+    assert pd.Timestamp(p["ts"], unit="s", tz="UTC").tz_convert("Asia/Ho_Chi_Minh").tz_localize(None) == t0
+    fc = app_client.get("/api/forecast/station01").json()
+    assert {x["source"] for x in fc["latest"] if x["target"] in ("temp", "hum")} == {"open-meteo"}
+
+    sent = []
+    monkeypatch.setattr(r.notifier, "telegram", lambda text, alert_id=None: sent.append(text) or True)
+    text = r.forecast.daily_summary("station01")
+    assert "trạm không gửi số từ" in text and "dự báo từ số Open-Meteo" in text and " °C" in text.split("Dự báo")[1]
+
+    # trạm gửi số trở lại → đầu vào lại là trạm
+    _station_run(r.mqtt, 30, temp_mean=26.0, seq0=9000)
+    assert r.forecast.run_once("station01")["source"] == "station"
+
+    # tắt nguồn dự phòng hoặc không lấy được Open-Meteo → như cũ: không có dự báo nhiệt/ẩm
+    monkeypatch.setattr(r.forecast, "_openmeteo_recent", lambda: None)
+    monkeypatch.setattr(r.forecast.s, "use_station_input", False)
+    assert r.forecast.run_once("station01")["source"] == "unavailable"

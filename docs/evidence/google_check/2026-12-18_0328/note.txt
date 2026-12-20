@@ -1,0 +1,1 @@
+03:32 18/12/2026: Nhap mua Google 03:00-12:00 18/12. Loi thao tac: lan gui thu 2 (id 77, 20:30:43 UTC) ghi nham 07:00 = 10% (Google hien 20%, dong dung la id 76). Chua xoa vi khong co API xoa; cho nguoi dung quyet dinh.

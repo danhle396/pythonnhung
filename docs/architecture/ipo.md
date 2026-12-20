@@ -21,8 +21,8 @@ Sơ đồ khối toàn hệ thống: `system_block_diagram.drawio`, trang 1 (xem
 | IPO-2 | Thu nhận và lưu trữ   | telemetry, alert, status, ack               | Kiểm tra dữ liệu, chống trùng, ghi lô            | Dữ liệu trong CSDL, luồng realtime               | `backend/app/mqtt/ingest.py`               |
 | IPO-3 | Cảnh báo (cloud)      | Cảnh báo từ trạm, ppm 10 phút gần nhất, LWT | Chọn kênh theo cấp, leo thang, phát hiện offline | Telegram/Email, lệnh `escalate`                  | `backend/app/services/alert_service.py`    |
 | IPO-4 | Dự báo (cloud)        | Số đo trạm, Ensemble, số Google nhập tay    | GBDT nhiệt độ/độ ẩm, xác suất mưa từ ensemble    | Dự báo 1/3/6 giờ, bản tin cho TFT                | `backend/app/services/forecast_service.py` |
-| IPO-5 | Dashboard và REST API | Thao tác người dùng, dữ liệu CSDL           | JWT, truy vấn, cấu hình có phiên bản             | 6 trang Streamlit, Grafana, CSV, lệnh xuống trạm | `backend/app/api/`, `dashboard/`           |
-| IPO-6 | Huấn luyện mô hình    | Open-Meteo 2021–2025                        | scikit-learn, LightGBM: huấn luyện, chọn mô hình | File mô hình dự báo, bảng kết quả                | `ml/` (chạy trên laptop)                   |
+| IPO-5 | Dashboard và REST API | Thao tác người dùng, dữ liệu CSDL           | JWT, truy vấn, cấu hình có phiên bản             | 7 trang Streamlit, Grafana, CSV, lệnh xuống trạm | `backend/app/api/`, `dashboard/`           |
+| IPO-6 | Huấn luyện mô hình    | Open-Meteo 03/2024–2026 + Previous Runs     | scikit-learn, LightGBM: huấn luyện, chọn mô hình | File mô hình dự báo, bảng kết quả                | `ml/` (chạy trên laptop)                   |
 
 ## IPO-1 Firmware ESP32 (edge)
 
@@ -112,6 +112,9 @@ Sơ đồ khối toàn hệ thống: `system_block_diagram.drawio`, trang 1 (xem
 | Cấp 3                          | Telegram + Email |
 | Trở về bình thường sau cấp ≥ 2 | Telegram         |
 | Cảm biến lỗi, trạm offline     | Telegram         |
+| Trạm mất kết nối quá 10 phút: "hết pin hoặc rút nguồn" | Telegram |
+| Trạm có lại kết nối (ghi thời gian mất; < 1 phút = Wi-Fi chập chờn, 1–10 phút = chưa rõ, lâu hơn = hết pin/rút nguồn, lượt pin mới) | Telegram |
+| Tóm tắt thời tiết 3 giờ/lần, nút "Gửi thời tiết" trên dashboard | Telegram |
 | Thử còi (`test_alarm`)         | Không gửi        |
 
 Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
@@ -134,15 +137,17 @@ Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
 
 **Input**
 - Số đo của trạm trong **lượt chạy liên tục hiện tại** (từ lúc cắm nguồn; mất dữ liệu > 10 phút là lượt mới), trung bình
-  theo giờ: nhiệt độ DHT22, độ ẩm, áp suất mực nước biển, điểm sương, nắng ước từ lux, mưa YL-83 (giờ có mưa khi ướt ≥ 2 phút).
+  theo giờ: nhiệt độ DHT22, độ ẩm, điểm sương, nắng ước từ lux, mưa YL-83 (giờ có mưa khi ướt ≥ 2 phút).
+- Dự báo Open-Meteo phát hành trước ≥ 1 ngày (Previous Runs `*_previous_day1`, `fetch_nwp`, đệm 30 phút): mức thay đổi nhiệt/ẩm, mây, mưa 1/3/6 giờ tới.
 - Open-Meteo Ensemble cho các giờ tới: ECMWF 51 + GFS 31 + ICON 40 phương án, miễn phí.
 - Hiệu chỉnh mưa học từ số Google nhập tay (`ml/models/rain_calib.json`).
 - Mức mưa YL-83 mới nhất của trạm (trong 15 phút gần nhất).
 - Các mô hình GBDT đang dùng (`ml/models/registry.json`).
-- Mô hình vẫn học trên Open-Meteo 2021–2025; trạm chỉ là đầu vào. Lượt chạy < 24 giờ thì các đặc trưng trễ chưa có được điền.
+- BMP280 đã cháy (2026-12-17): áp suất không còn là đầu vào; cột `pres` lấy từ bảng khí hậu `pres_climatology.json`.
+- Mô hình học trên Open-Meteo 03/2024–2026 (huấn luyện lại 2026-12-17); trạm và Previous Runs là đầu vào. Lượt chạy < 24 giờ thì các đặc trưng trễ chưa có được điền.
 
 **Xử lý** (APScheduler, 10 phút/lần)
-1. Làm sạch chuỗi giờ, tạo 56 feature.
+1. Làm sạch chuỗi giờ, tạo 55 feature.
 2. **Nhiệt độ, độ ẩm:** GBDT dự báo mức thay đổi so với hiện tại ở 1/3/6 giờ.
    - Khoảng tin cậy 95 % = ŷ ± 1,96·RMSE.
    - Độ ẩm được kẹp trong 0–100 %.
@@ -178,7 +183,8 @@ Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
 - Streamlit vẽ biểu đồ theo giờ địa phương. Grafana đọc thẳng TimescaleDB.
 
 **Output**
-- 6 trang Streamlit: Tổng quan, Biểu đồ, Dự báo, Cảnh báo, Thiết bị, Mô hình.
+- 7 trang Streamlit: Tổng quan, Biểu đồ, Dự báo, Cảnh báo, Thiết bị, Mô hình, Bằng chứng (ảnh + số giám sát so với Google).
+- Bản cho link công khai (container `guest`, tự đăng nhập admin như localhost) chia sẻ qua Cloudflare quick tunnel.
 - Dashboard Grafana, file CSV.
 - Bản tin `cmd` và `config` gửi xuống trạm.
 
@@ -189,7 +195,7 @@ xuất file cho backend. Cảnh báo khí không dùng mô hình nên không có
 
 | Pipeline                            | Dùng dữ liệu                                       | Kết quả                                                                                  | Trạng thái |
 | ----------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------------------------------- | ---------- |
-| Dự báo thời tiết (`train_forecast`) | Open-Meteo theo giờ 2021–2025 tại VKU (43 824 giờ) | 9 mô hình GBDT + `registry.json`. **MAE nhiệt độ 1 giờ = 0,30 °C, F1 mưa 3 giờ = 0,833** | Đã xong    |
+| Dự báo thời tiết (`train_forecast`) | Open-Meteo theo giờ + Previous Runs 03/2024–2026 tại VKU (25 944 giờ) | 9 mô hình GBDT + `registry.json`. **MAE nhiệt độ 1 giờ = 0,36 °C, F1 mưa 3 giờ = 0,845** (test 2026) | Đã xong    |
 
 Chi tiết cách làm:
 - **Dự báo thời tiết**

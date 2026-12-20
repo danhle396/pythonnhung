@@ -15,6 +15,21 @@ API = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 TZ = "Asia/Ho_Chi_Minh"
 REPO = Path(__file__).resolve().parents[1]
 EVIDENCE = Path(os.environ.get("EVIDENCE_DIR") or REPO / "docs" / "evidence" / "google_check")
+
+# Tin không phải cảnh báo khí: nhãn riêng thay cho "1 · Chú ý" / "0 · Bình thường" của thang 4 cấp gas
+EVENT_LABEL = {"device_offline": ("🔴 Mất kết nối", "#dc2626", "Trạm mất kết nối"),
+               "device_down": ("🪫 Mất kết nối lâu", "#7c3aed", "Trạm mất kết nối lâu: hết pin hoặc rút nguồn"),
+               "device_online": ("🟢 Có lại kết nối", "#16a34a", "Trạm có lại kết nối"),
+               "sensor_fault": ("⚠ Cảm biến lỗi", "#6b7686", "Cảm biến báo lỗi")}
+
+
+def alert_head(a) -> str:
+    """Nhãn + tên của một cảnh báo: gas dùng thang 4 cấp, sự kiện kết nối/cảm biến dùng nhãn riêng."""
+    if a["type"] in EVENT_LABEL:
+        lab, color, name = EVENT_LABEL[a["type"]]
+        return f"<span class='lvl' style='--c:{color}'>{ui.esc(lab)}</span><b>{ui.esc(name)}</b>"
+    return f"{ui.level_badge(a['level'], LEVEL[int(a['level'])][1])}<b>{ui.esc(a['type'])}</b>"
+
 LEVEL = {0: ("🟢", "Bình thường"), 1: ("🟡", "Chú ý"), 2: ("🟠", "Cảnh báo"), 3: ("🔴", "Nguy hiểm")}
 TARGET_NAME = {"temp": "Nhiệt độ (°C)", "hum": "Độ ẩm (%)", "rain_prob": "Xác suất mưa",
                "rain_ens": "Mưa — ensemble", "rain_ml": "Mưa — LightGBM"}
@@ -220,7 +235,7 @@ def page_overview():
             al = (api_get("/api/alerts", device_id=device, limit=6) or [])[:6]
             items = "".join(
                 f"<div class='alert-row'><time>{local_ts(x['ts'], '%H:%M:%S %d/%m')}</time>"
-                f"{ui.level_badge(x['level'], LEVEL[int(x['level'])][1])}{ui.esc(x['type'])} · {ui.esc(x['source'])}"
+                f"{alert_head(x)} · {ui.esc(x['source'])}"
                 f"{' · ✅' if x.get('ack_ts') else ''}</div>" for x in al)
             st.html(ui.title("Cảnh báo gần đây") + (items or "<p class='empty'>Chưa có cảnh báo.</p>"))
     live()
@@ -354,6 +369,9 @@ def page_forecast():
         st.info("Chưa có dự báo. Backend chạy forecast mỗi 10 phút.")
         google_panel()
         return
+    if {x["target"]: x.get("source") for x in fc.get("latest", [])}.get("temp") == "open-meteo":
+        st.info("Trạm không gửi số: nhiệt và ẩm đang dự báo từ số Open-Meteo của 48 giờ gần nhất "
+                "(nhiệt ngoài trời, thường thấp hơn số đo trong vỏ trạm vài độ).")
     h = pd.DataFrame(fc["history"])
     h["valid_at"] = to_local(h["valid_at"])
     r = h[h.target == "rain_prob"].sort_values("created_at").groupby("horizon").tail(1).sort_values("horizon")
@@ -406,8 +424,13 @@ def page_forecast():
 # ------------------------------------------------------------------ Cảnh báo
 def page_alerts():
     c1, c2, c3 = st.columns([2, 1, 1], vertical_alignment="center")
-    lvl = c1.multiselect("Cấp", [0, 1, 2, 3], default=[1, 2, 3], format_func=lambda x: f"{x} · {LEVEL[x][1]}",
-                         label_visibility="collapsed")
+    # Bộ lọc gồm 4 cấp cảnh báo khí + các loại tin sự kiện (mất/có lại kết nối, cảm biến lỗi)
+    opts = [3, 2, 1, 0] + list(EVENT_LABEL)
+    pick = c1.multiselect("Lọc", opts, default=[3, 2, 1, "device_offline", "device_down", "device_online"],
+                          format_func=lambda x: EVENT_LABEL[x][0] if isinstance(x, str) else f"{x} · {LEVEL[x][1]}",
+                          label_visibility="collapsed", placeholder="Chọn cấp khí hoặc loại tin")
+    lvl = [x for x in pick if not isinstance(x, str)]
+    kinds = [x for x in pick if isinstance(x, str)]
     src = c2.selectbox("Nguồn", ["tất cả", "edge", "cloud"], label_visibility="collapsed")
     unacked = c3.toggle("Chỉ chưa xử lý")
     al = api_get("/api/alerts", device_id=device, limit=500, unacked=unacked or None,
@@ -416,7 +439,8 @@ def page_alerts():
     if not len(df):
         st.info("Không có cảnh báo.")
         return
-    df = df[df.level.isin(lvl)]
+    event = df.type.isin(list(EVENT_LABEL))
+    df = df[(~event & df.level.isin(lvl)) | df.type.isin(kinds)]  # cấp chỉ áp cho cảnh báo khí
     df["ts_local"] = to_local(df["ts"])
     if len(df):
         with panel("timeline"):
@@ -434,9 +458,10 @@ def page_alerts():
             left, right = st.columns([6, 1], vertical_alignment="center")
             ppm = f" · {fmt(a.gas_ppm, 0)} ppm" if a.gas_ppm is not None and not pd.isna(a.gas_ppm) else ""
             cause = f" · {', '.join(a.cause)}" if isinstance(a.cause, list) and a.cause else ""
+            detail = (f" · {ui.esc(a.message)}" if a.type in EVENT_LABEL and isinstance(a.message, str) and a.message
+                      else f" · {ui.esc(a.source)}{ui.esc(ppm)}{ui.esc(cause)}")
             left.html(f"<div class='alert-row'><time>{a.ts_local:%H:%M:%S %d/%m/%Y}</time>"
-                      f"{ui.level_badge(a.level, LEVEL[int(a.level)][1])}<b>{ui.esc(a.type)}</b> · "
-                      f"{ui.esc(a.source)}{ui.esc(ppm)}{ui.esc(cause)}</div>")
+                      f"{alert_head(a)}{detail}</div>")
             if pd.isna(a.ack_ts) and a.level > 0:
                 if right.button("Xác nhận", key=f"ack{a.id}", width="stretch"):
                     if api_write("POST", f"/api/alerts/{int(a.id)}/ack", json={"by": st.session_state.get("user")}):

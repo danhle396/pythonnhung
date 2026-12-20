@@ -1,0 +1,1 @@
+18:28 17/12/2026: Tram het pin: status offline, so do cuoi 2026-12-17 15:46:26 (gio VN), luc kiem tra 18:28 (gio VN) da cu 2 gio 42 phut; backend va Mosquitto van chay. Tam dung lich aiot-google-check, khong tra Google luot nay.

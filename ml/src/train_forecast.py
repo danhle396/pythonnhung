@@ -384,10 +384,11 @@ def main(argv=None):
 
 
 def write_report(results):
-    lines = ["# Kết quả dự báo thời tiết (tập test 2025)", "",
-             f"Dữ liệu: Open-Meteo theo giờ tại VKU. Train {results['meta']['train'][0][:10]} → "
-             f"{results['meta']['train'][1][:10]}, val 2024, test {results['meta']['test'][0][:10]} → "
-             f"{results['meta']['test'][1][:10]}. {results['meta']['n_features']} feature.", "",
+    m = results["meta"]
+    lines = [f"# Kết quả dự báo thời tiết (tập test {m['test'][0][:4]})", "",
+             f"Dữ liệu: Open-Meteo theo giờ tại VKU + dự báo Open-Meteo phát hành trước ≥ 1 ngày (Previous Runs). "
+             f"Train {m['train'][0][:10]} → {m['train'][1][:10]}, val {m['val'][0][:10]} → {m['val'][1][:10]}, "
+             f"test {m['test'][0][:10]} → {m['test'][1][:10]}. {m['n_features']} feature.", "",
              "Thư viện: Holt-Winters — statsmodels; Ridge, Logistic — scikit-learn; GBDT — LightGBM; "
              "GRU — PyTorch. Độ đo — scikit-learn.", "",
              "## Hồi quy — MAE (RMSE)", ""]

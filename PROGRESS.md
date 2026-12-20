@@ -4,7 +4,7 @@
 > Phiên làm việc tiếp theo: đọc `task.md` (mục 0 — 3 nguyên tắc bắt buộc, trong đó **Nguyên tắc 3: luôn đồng bộ mọi thứ**)
 > → file này, rồi làm tiếp mục "CÒN LẠI" theo thứ tự. Cập nhật file này và `task.md` sau mỗi hạng mục hoàn thành.
 
-Cập nhật lần cuối: 2026-12-16 (đợt 22: đầu vào dự báo = số đo trạm; sơ đồ khối + slide v2; 99 test pass)
+Cập nhật lần cuối: 2026-12-18 (trạm offline vẫn dự báo nhiệt/ẩm từ Open-Meteo; 112 test pass)
 
 ## ĐÃ XONG (đã chạy và kiểm chứng)
 
@@ -457,3 +457,67 @@ Cập nhật lần cuối: 2026-12-16 (đợt 22: đầu vào dự báo = số �
 - Dashboard thêm trang **Bằng chứng** (`?page=evidence`): bảng tóm tắt sai số cộng dồn mọi lượt, chọn lượt để xem 5 ảnh chụp, `check.txt`, bảng số Google, nút tải các file JSON.
 - `docker-compose.yml`: gắn `./docs/evidence/google_check` (chỉ đọc) vào `dashboard` và `guest`, nên lượt kiểm tra mới hiện ngay, không cần build lại.
 - Test dashboard 11/11 (thêm test trang Bằng chứng). Đã build lại dashboard + guest; mở link công khai thấy đủ 5 ảnh của lượt 13:52.
+
+### 2026-12-17 14:20 — Tin "có lại kết nối" ghi đúng thời gian mất
+- 14:07: Wi-Fi nghẽn ~22 s (trạm không reset: uptime 12 352 s, reconnects 1→2), trạm tự kết nối lại; broker phát LWT khi đóng phiên cũ → cặp tin mất/có lại kết nối, tin sau ghi "khoảng 0 phút". Mất 4 mẫu seq 19834–19837.
+- Sửa `alert_service.mark_seen`: thời gian mất tính từ mẫu số đo cuối cùng trước khi mất (không từ lúc broker báo), `fmt_duration`: dưới 1 phút ghi giây, dưới 1 giờ ghi phút, còn lại giờ + phút.
+- Test backend 34/34; build lại backend.
+
+
+### Đợt 23 (2026-12-17) — đồng bộ task.md, README, tài liệu, sơ đồ, slide
+- `task.md`: khối TRẠNG THÁI viết lại (mô hình mới, giám sát Google theo lượt pin ≥ 4 ngày, Telegram, link công khai, BMP280 cháy, 108 test); §1.3 feature (55, Open-Meteo Previous Runs, bỏ áp suất); §1.5 bảng kết quả test 2026 (thêm Open-Meteo Δ, bỏ GRU vì chưa chạy lại); §2.3 số test; §2.7 Telegram ✅; Metrics KPI.
+- `README.md`: mô tả, lệnh tải dữ liệu `--nwp`, số test, bảng kết quả, bản cho khách / cloudflared, slide v3, thư mục bằng chứng.
+- `docs/architecture/ipo.md`, `diagrams.md`: đầu vào dự báo, 7 trang, kênh Telegram mới.
+- `docs/report/results_forecast.md` + `train_forecast.write_report`: tiêu đề "test 2026", ghi đúng khoảng val (trước ghi nhầm "test 2025", "val 2024").
+- Sơ đồ khối trang 1 (sửa tại chỗ 7 ô): BMP280 (đã cháy), đầu vào dự báo + Open-Meteo, Telegram (khí, kết nối, tóm tắt 3 giờ), Open-Meteo Previous Runs, ml 03/2024–2026, nhãn "ensemble + NWP", dashboard "Trang Bằng chứng" → `system_block_diagram-1.png`.
+- Slide **`VKU_SLIDE_Newbie_v3.pptx`** (v2 giữ nguyên): trang 4 ảnh sơ đồ mới + chữ Cloud/Offline; trang 1 "Đà Nẵng, 12/2026". `validate.py` PASSED; xem lại trang 4 bằng PowerPoint export.
+- Test: ml 29 · backend 34 · firmware 34 · dashboard 11 = **108 pass**. Bản sao trước khi sửa: `_backup_sync_2026-12-17/`.
+
+### 2026-12-17 16:00 — Nhãn riêng cho tin kết nối trên dashboard
+- Trang Cảnh báo và ô "Cảnh báo gần đây" (Tổng quan): `device_offline` → "🔴 Mất kết nối · Trạm mất kết nối", `device_online` → "🟢 Có lại kết nối", `sensor_fault` → "⚠ Cảm biến lỗi", kèm nội dung tin (giờ nhận số cuối, thời gian mất). Trước đó tin mất kết nối hiện "1 · Chú ý" giống gas cấp 1. Cảnh báo khí giữ thang 4 cấp; bộ lọc "Cấp" chỉ áp cho cảnh báo khí.
+- Test dashboard 12/12 (thêm `test_connection_events_have_own_labels`), tổng 109. Build lại dashboard + guest, link công khai hiển thị đúng.
+
+### 2026-12-17 15:40 — Link công khai tự đăng nhập admin như localhost
+- Theo yêu cầu người dùng (đã được báo: ai có link/QR cũng bấm được thử còi, khởi động lại, đổi ngưỡng, gửi Telegram): service `guest` thêm `DASHBOARD_USER/DASHBOARD_PASS` giống `dashboard`. Tạo lại container; mở link thấy "👤 admin" và đủ nút điều khiển.
+- Sửa CLAUDE.md, task.md, README, ipo.md (trước ghi "không tự đăng nhập admin").
+
+### 2026-12-17 15:45 — Bộ lọc trang Cảnh báo có nhãn kết nối
+- Ô lọc gồm 4 cấp khí (3 · Nguy hiểm … 0 · Bình thường) + "🔴 Mất kết nối", "🟢 Có lại kết nối", "⚠ Cảm biến lỗi". Mặc định chọn cấp 3/2/1 + mất/có lại kết nối. Cấp chỉ áp cho cảnh báo khí; tin sự kiện lọc theo loại.
+- Test `test_connection_events_have_own_labels` thêm bước bỏ chọn "Mất kết nối" → tin đó ẩn, tin khí và tin có lại kết nối còn. Dashboard 12/12. Build lại dashboard + guest; link công khai hiển thị đúng.
+
+### 2026-12-17 15:46 — Hết pin sạc dự phòng (người dùng xác nhận)
+- Lượt pin 10:26 → 15:46:27 (board chạy liên tục từ 10:44, ~5 giờ; 2 lần đứt MQTT ngắn 14:07, 14:46). Broker 15:46:52 "exceeded timeout"; Telegram "Trạm mất kết nối" gửi 15:46:53. Trạm rời Wi-Fi (không ping được, không còn trong ARP).
+- Sai số lượt này so với Google: nhiệt 18,29 % (n=9), ẩm 9,85 % (n=2), mưa 8,79 điểm (n=12). Cộng dồn: nhiệt 13,15 % CHƯA ĐẠT (2 ngày), ẩm 7,08 % (1/4 ngày), mưa 9,30 điểm (2/4 ngày).
+- Ping 15:08–15:46: trạm mất phản hồi ngắn ~30 lần, router (phía máy tính) ~7 lần → Wi-Fi 2,4 GHz của trạm kém ổn định hơn.
+
+### 2026-12-17 16:15 — Phân loại mất kết nối ngắn (Wi-Fi) / lâu (hết pin, rút nguồn) qua Telegram
+- Theo yêu cầu người dùng, dùng mốc đã có `STATION_RUN_GAP_MIN` = 10 phút (mốc chốt lượt pin):
+  - `AlertService.check_long_offline` (chạy cùng `check_offline` 15 s/lần): offline quá 10 phút, có cảnh báo `device_offline` đang mở, chưa có `device_down` → tạo `device_down` "🪫 Trạm mất kết nối lâu: hết pin hoặc rút nguồn", gửi Telegram một lần.
+  - `mark_seen`: có lại < 10 phút → "Mất kết nối ngắn … Nguyên nhân: Wi-Fi chập chờn, lượt pin vẫn tiếp tục"; ≥ 10 phút → "Mất kết nối lâu … hết pin hoặc rút nguồn; bắt đầu lượt pin mới". Đóng cả `device_offline` và `device_down`.
+  - Dashboard: nhãn + bộ lọc "🪫 Mất kết nối lâu".
+- Test backend 35 (thêm `test_long_offline_reported_as_power_loss`), dashboard 12 → tổng 110. Build lại backend + dashboard + guest. Ngay khi chạy, trạm đang tắt từ 15:46 (hết pin) → tin 🪫 gửi Telegram lúc 16:14:45 (ok).
+
+### 2026-12-17 16:30 — Phân loại có lại kết nối 3 mức (người dùng chọn)
+- Dưới 1 phút (`OFFLINE_AFTER_S` = 60 s): "Wi-Fi chập chờn"; 1–10 phút: "nguyên nhân chưa rõ: mất Wi-Fi lâu hoặc trạm khởi động lại", lượt pin tiếp tục; quá 10 phút (`STATION_RUN_GAP_MIN`): tin 🪫 "hết pin hoặc rút nguồn", có lại = lượt pin mới.
+- Test backend 36 (thêm `test_reconnect_after_few_minutes_is_unclear_cause`), tổng 111. Build lại backend.
+
+### 2026-12-18 11:30 — Lượt pin 21:54 → 05:02, dòng mưa nhập nhầm giữ nguyên
+- Lượt pin thứ 3 trên sạc dự phòng: 17/12 21:54 → 18/12 05:02 (khoảng 7 giờ 8 phút), 1 lần ngắt ngắn 42 s lúc 01:39 (Wi-Fi). Tin 🪫 gửi lúc 05:12; lịch `aiot-google-check` tự tạm dừng lúc 06:28.
+- Lượt kiểm tra 03:28 ghi trùng ô 07:00 18/12: `google_rain_obs` id 76 = 20 % (đúng Google), id 77 = 10 % (nhập nhầm); và nhập lại 07–09 giờ đã nhập lúc 00:31. Lúc đầu người dùng chọn để nguyên; **12:10 người dùng yêu cầu xoá** ("ghi nhầm thì xoá đi") → đã xoá đúng dòng id 77 khỏi `google_rain_obs` (bản sao trước khi xoá lưu ở thư mục tạm của phiên). Ô 07:00 còn id 70 và 76, đều 20 % như Google.
+- Cộng dồn (lượt 03:28): nhiệt 16,29 % CHƯA ĐẠT (3 ngày), ẩm 8,79 % (2/4 ngày), mưa 8,66 điểm (3/4 ngày).
+
+### 2026-12-18 12:00 — Trạm không gửi số vẫn dự báo nhiệt/ẩm (người dùng yêu cầu)
+- Trước: trạm im quá `STATION_FRESH_MIN` (15 phút) thì bỏ dự báo nhiệt/ẩm, chỉ còn mưa ensemble.
+- Nay: đầu vào dự phòng = số Open-Meteo theo giờ 3 ngày gần nhất tới giờ hiện tại (`fetch_recent`, đệm 30 phút, bỏ giờ tương lai), cùng mô hình (vốn học trên Open-Meteo), nguồn `open-meteo` / `open-meteo+ensemble`. Cờ `USE_OPENMETEO_FALLBACK` (mặc định bật, test tắt). Dashboard trang Dự báo và tin Telegram ghi rõ "nhiệt ngoài trời, thường thấp hơn số đo trong vỏ trạm".
+- `tools/google_check.py`: nhiệt/ẩm lúc trạm không gửi số báo riêng, không cộng dồn; dòng có lượt trống được gán lại mỗi lần. Lý do: lượt 03:29 gán nhầm "không gửi số" vì **đồng hồ trạm lùi ~200 s sau lần nối lại 01:39** (received_at − ts từ ~1 s lên ~200 s tới hết lượt; trùng ts 01:37:04–01:38:49 với seq khác). Gán lại xong cộng dồn không đổi: nhiệt 16,29 %, ẩm 8,79 %, mưa 8,66.
+- Test backend 37 (thêm `test_forecast_from_open_meteo_when_station_offline`), tổng 112. Build lại backend + dashboard + guest; chạy thật lúc 11:28: `open-meteo+ensemble`, +1h 27,7 °C / 73 %; link công khai hiện ghi chú nguồn.
+- Chưa sửa: nguyên nhân đồng hồ firmware lùi 200 s sau khi nối lại.
+
+### 2026-12-18 12:40 — Lỗi đồng hồ trạm lùi ~200 s: nguyên nhân và fw 2.1.2 (chưa nạp)
+- Bằng chứng: lúc ~01:39 18/12 trạm **khởi động lại** (seq nhảy 23953 → 24001, tức đầu khối 100 đọc lại từ `seq.txt`; dừng gửi 01:38:49, nối lại 01:39:29; broker "already connected, closing old connection"). Sau đó `received_at − ts` từ ~1 s lên ~200 s tới hết lượt; ts 01:36:07–01:38:49 bị trùng.
+- Nguyên nhân: sau khi khởi động lại, ESP32 lấy giờ từ RTC giữ bằng dao động RC (sai ~1,5 %: 200 s / 3 giờ 42 phút từ lần đặt giờ 21:57); `net.py` chỉ gọi NTP khi `has_time()` sai nên không sửa. Lý do khởi động lại chưa rõ (watchdog do vòng lặp treo hoặc sạc dự phòng sụt áp): trạng thái `reset_reason` không lưu lịch sử.
+- Ảnh hưởng: giờ số đo lệch ~3 phút; tin "có lại kết nối" có thể tính thời gian mất dài thêm 200 s (phân loại sai mức); lệch lớn dần nếu chạy lâu (24 h → ~22 phút, quá `STATION_FRESH_MIN` thì backend coi trạm đã ngưng).
+- Sửa (fw **2.1.2**): `_ntp_due` — đồng bộ ngay sau mỗi lần khởi động dù RTC còn giờ, lại mỗi `NTP_RESYNC_MS` (1 giờ), lỗi thì thử lại sau `NTP_RETRY_MS` (60 s). 3 test mới `firmware/tests/test_net_time.py`; cài lại logic cũ vào bản sao thư mục tạm → cả 3 FAIL. `deploy.py --check` biên dịch được. Firmware 37 test, tổng 115.
+- **Đã nạp 12:40 18/12 qua Wi-Fi (OTA), lần đầu dùng OTA trên board thật.** USB không dùng được: cắm 2 cáp, board có điện (khởi động lại) nhưng Windows không thấy thiết bị nào (không CH9102/COM3, không sự kiện PnP) → nghi cáp chỉ sạc hoặc giắc USB trên board lỏng. Cách làm: `deploy.py --ota firmware/build/ota` (18 file, không có `credentials.py`), `http.server 8099` (8080 đã bị AgentService giữ), `POST /api/devices/station01/cmd {"cmd":"ota","url":"http://192.168.2.125:8099/manifest.json"}`. Trạm tải đủ 18 file trong 4 s rồi tự khởi động lại; tắt máy chủ tạm sau đó.
+- Kiểm tra sau nạp: status fw **2.1.2**, `idf_free_heap` 14636 (như cũ), `received_at − ts` TB 1,56 s / max 2,46 s, không khoảng hở > 8 s, 1 lần nối MQTT. Chưa thấy trực tiếp NTP chạy (không có cổng nối tiếp để xem log); sẽ biết qua độ lệch giờ ở lần khởi động lại sau hoặc sau 1 giờ.
+- Loạt tin "mất kết nối ngắn" 12:37–12:40 là do cắm rút cáp (trạm khởi động lại) và lần khởi động lại sau OTA, không phải Wi-Fi. Bật lại lịch `aiot-google-check`.

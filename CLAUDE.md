@@ -15,7 +15,7 @@
 
 - Người dùng chỉ đưa mã QR của link `https://connect-heroes-make-particles.trycloudflare.com/` cho thầy quét.
   Link là Cloudflare quick tunnel: `C:\Users\ADMIN\cloudflared\cloudflared.exe tunnel --url http://127.0.0.1:8502`
-  → container `vku-aiot-guest` (service `guest` trong `docker-compose.yml`, cùng code dashboard, không tự đăng nhập admin).
+  → container `vku-aiot-guest` (service `guest` trong `docker-compose.yml`, cùng code dashboard, **tự đăng nhập admin giống localhost** — người dùng chọn 2026-12-17, chấp nhận ai có link cũng bấm được nút điều khiển).
 - **Mỗi lần sửa gì phải đưa lên link này luôn**, không chỉ localhost:8501. Sửa dashboard:
   `docker compose up -d --build dashboard guest`; sửa backend/ml: `docker compose up -d --build backend` (guest dùng
   chung backend). Sau đó mở link kiểm tra chức năng mới hiện đúng rồi mới báo xong.
@@ -27,12 +27,22 @@
 - Bot `@vku_aiot_station_bot`; token và chat ID chỉ nằm trong `.env` (git bỏ qua). Claude không tự nhập hay in token.
 - **Luật:** trạm mất kết nối thì phải báo qua Telegram ("Trạm mất kết nối", kèm giờ nhận số lần cuối và lý do), và khi
   trạm gửi số trở lại thì báo "Trạm có lại kết nối" kèm thời gian đã mất. Không được tắt hay bỏ thông báo này.
+- **Phân loại theo thời gian (đặt 2026-12-17, theo người dùng), dùng các mốc đã có:** mất kết nối → báo ngay
+  "🔴 Trạm mất kết nối" (broker báo hoặc > 60 s không có số). Có lại **dưới 1 phút** (`OFFLINE_AFTER_S`) → tin "có lại"
+  ghi **mất ngắn, do Wi-Fi chập chờn**; **1–10 phút** → ghi **nguyên nhân chưa rõ** (mất Wi-Fi lâu hoặc trạm khởi động
+  lại); cả hai lượt pin tiếp tục. Quá 10 phút (`STATION_RUN_GAP_MIN`) vẫn chưa có → thêm một tin
+  "🪫 Trạm mất kết nối lâu: **hết pin hoặc rút nguồn**", lượt pin kết thúc; có lại sau đó → tin "có lại" ghi **mất lâu**,
+  bắt đầu lượt mới. (Firmware tự nối lại sau 22,5 s không nghe broker nên Wi-Fi chập chờn chỉ mất vài chục giây.)
 - Tóm tắt dự báo gửi 3 giờ/lần (`SUMMARY_EVERY_H`): số đo hiện tại + dự báo theo giờ đồng hồ; cảnh báo khí gửi ngay.
 
 ## Mô hình dự báo nhiệt/ẩm (huấn luyện lại 2026-12-17, người dùng duyệt)
 
 - Đầu vào = số đo trạm + **dự báo Open-Meteo phát hành trước ≥ 1 ngày** (Previous Runs API, `*_previous_day1`): mức thay
   đổi nhiệt/ẩm, mây, mưa 1/3/6 giờ tới. Lúc chạy, backend lấy cùng nguồn đó (`fetch_nwp`, đệm 30 phút).
+- **Trạm không gửi số (đặt 2026-12-18, theo người dùng: "phải dự báo chứ"):** vẫn dự báo nhiệt/ẩm, đầu vào là số
+  Open-Meteo theo giờ tới giờ hiện tại (`fetch_recent`, `USE_OPENMETEO_FALLBACK`), nguồn ghi `open-meteo`. Đây là nhiệt
+  ngoài trời (thấp hơn DHT22 vài độ); dashboard và Telegram ghi rõ. `google_check.py` báo riêng nhiệt/ẩm lúc này, **không
+  tính vào cộng dồn** (không phải dự báo từ trạm).
 - **Không dùng Historical Forecast API làm dữ liệu huấn luyện**: chuỗi ghép từ lượt chạy mới nhất nên đã chứa thông
   tin tương lai (thử ngày 17/12: sai số 0,05 °C, mưa F1 = 1). Kết quả đẹp bất thường thì phải nghi rò rỉ trước.
 - Dữ liệu 03/2024–12/2026: train tới 06/2025, val 07–12/2025, test 2026. So mô hình cũ và mới phải dùng **cùng tập test**.

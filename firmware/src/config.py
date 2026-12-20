@@ -1,4 +1,4 @@
-FW_VERSION = "2.1.1"
+FW_VERSION = "2.1.2"
 DEVICE_ID = "station01"
 TOPIC_PREFIX = "vku/aiot/"
 
@@ -7,6 +7,10 @@ STATION_LON = 108.253
 STATION_ALT_M = 8.0
 TZ_HOURS = 7
 NTP_SERVERS = ("pool.ntp.org", "time.google.com", "vn.pool.ntp.org")
+# Đồng bộ NTP ngay sau mỗi lần khởi động (kể cả khi RTC còn giờ) và lại mỗi giờ; lỗi thì thử lại sau 60 s.
+# Lý do (18/12/2026): sau khi khởi động lại, giờ RTC (dao động RC, sai ~1,5 %) chậm ~200 s mà không được sửa.
+NTP_RESYNC_MS = 3600000
+NTP_RETRY_MS = 60000
 
 PIN_I2C_SDA = 21
 PIN_I2C_SCL = 22

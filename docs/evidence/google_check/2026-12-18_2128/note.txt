@@ -1,0 +1,1 @@
+21:28 18/12/2026: Tram het pin: status offline, so do moi nhat 2026-12-18T12:27:52Z (19:27:52 gio VN) cu hon 60 phut (~2 gio). Backend va Mosquitto dang chay. Dung lich aiot-google-check.

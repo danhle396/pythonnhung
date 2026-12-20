@@ -1,0 +1,31 @@
+{
+ "devices": [
+  {
+   "id": "station01",
+   "name": "Trạm VKU 01",
+   "location": "VKU, 470 Trần Đại Nghĩa, Ngũ Hành Sơn, Đà Nẵng",
+   "lat": 15.975,
+   "lon": 108.253,
+   "altitude": 8.0,
+   "fw": "2.1.1",
+   "last_seen": "2026-12-17T08:29:42.268230+00:00",
+   "status": "online",
+   "rssi": -57,
+   "last_status": {
+    "state": "online",
+    "device_id": "station01",
+    "rssi": -57,
+    "uptime_s": 17142,
+    "free_heap": 55424,
+    "fw": "2.1.1",
+    "reconnects": 3,
+    "reset_reason": 1,
+    "offline_pending": 0,
+    "ts": 1797496165,
+    "min_free_heap": 52000,
+    "config_ver": 0,
+    "idf_free_heap": 14640
+   }
+  }
+ ]
+}

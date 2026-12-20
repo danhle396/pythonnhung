@@ -1,5 +1,5 @@
 import config
-from compat import has_time, ticks_diff, ticks_ms
+from compat import ticks_diff, ticks_ms
 from mqtt import MQTTClient
 
 try:
@@ -31,6 +31,7 @@ class NetLink:
         self.last_try = None
         self.last_wifi_try = None
         self.last_ntp_try = None
+        self.ntp_ok = None  # ticks lần đồng bộ NTP thành công gần nhất trong lần chạy này
         self.reconnects = 0
 
     def wifi_connected(self):
@@ -60,8 +61,15 @@ class NetLink:
                 print("[WIFI] loi", e)
         return False
 
+    def _ntp_due(self, now):
+        """Cần đồng bộ: chưa đồng bộ lần nào từ lúc khởi động (RTC có giờ cũng không tin) hoặc đã quá NTP_RESYNC_MS;
+        lần thử trước thất bại thì chờ NTP_RETRY_MS."""
+        if self.last_ntp_try is not None and ticks_diff(now, self.last_ntp_try) < config.NTP_RETRY_MS:
+            return False
+        return self.ntp_ok is None or ticks_diff(now, self.ntp_ok) >= config.NTP_RESYNC_MS
+
     def _ensure_time(self, now):
-        if has_time() or (self.last_ntp_try is not None and ticks_diff(now, self.last_ntp_try) < 60000):
+        if not self._ntp_due(now):
             return
         self.last_ntp_try = now
         try:
@@ -73,6 +81,7 @@ class NetLink:
                 ntptime.host = host
                 ntptime.timeout = 2
                 ntptime.settime()
+                self.ntp_ok = now
                 print("[NTP] da dong bo gio tu", host)
                 return
             except Exception as e:

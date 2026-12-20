@@ -1,6 +1,6 @@
-# Kết quả dự báo thời tiết (tập test 2025)
+# Kết quả dự báo thời tiết (tập test 2026)
 
-Dữ liệu: Open-Meteo theo giờ tại VKU. Train 2024-03-02 → 2025-06-30, val 2024, test 2026-01-01 → 2026-12-16. 55 feature.
+Dữ liệu: Open-Meteo theo giờ tại VKU + dự báo Open-Meteo phát hành trước ≥ 1 ngày (Previous Runs). Train 2024-03-02 → 2025-06-30, val 2025-07-01 → 2025-12-31, test 2026-01-01 → 2026-12-16. 55 feature.
 
 Thư viện: Holt-Winters — statsmodels; Ridge, Logistic — scikit-learn; GBDT — LightGBM; GRU — PyTorch. Độ đo — scikit-learn.
 

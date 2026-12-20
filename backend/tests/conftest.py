@@ -18,6 +18,7 @@ def app_client(tmp_path, monkeypatch):
     monkeypatch.setenv("USE_STATION_INPUT", "false")
     monkeypatch.setenv("USE_RAIN_ENSEMBLE", "false")
     monkeypatch.setenv("USE_NWP_INPUT", "false")
+    monkeypatch.setenv("USE_OPENMETEO_FALLBACK", "false")
     monkeypatch.setenv("RAIN_CALIB_PATH", str(tmp_path / "rain_calib.json"))
     monkeypatch.setenv("NOTIFY_COOLDOWN_S", "120")
     from app.core.config import get_settings
