@@ -23,7 +23,7 @@ python tools/render_drawio.py docs/hardware/wiring.drawio
 1. **Cảm biến** (5 loại) → **ESP32**: lọc nhiễu và tự quyết định cấp cảnh báo khí, bật còi, LED, màn TFT.
 2. ESP32 ⇄ **Mosquitto** ⇄ **Backend** qua MQTT. Trạm gửi số đo và cảnh báo lên (QoS 0, kèm số thứ tự `seq` và đệm
    offline); cloud gửi lệnh, cấu hình và dự báo xuống.
-3. **Backend** lưu dữ liệu vào TimescaleDB, dự báo nhiệt độ/độ ẩm bằng GBDT từ số đo trạm + dự báo Open-Meteo phát hành trước ≥ 1 ngày (mô hình học trên Open-Meteo 03/2024–2026; BMP280 đã cháy nên không dùng áp suất), gửi Telegram (cảnh báo khí, mất/có lại kết nối, tóm tắt 3 giờ/lần)/Email và phục vụ
+3. **Backend** lưu dữ liệu vào TimescaleDB, dự báo nhiệt độ/độ ẩm bằng GBDT từ số đo trạm + dự báo Open-Meteo phát hành trước ≥ 1 ngày (trạm im quá 15 phút thì lấy số Open-Meteo gần nhất làm đầu vào; mô hình học trên Open-Meteo 03/2024–2026; BMP280 đã cháy nên không dùng áp suất), gửi Telegram (cảnh báo khí, mất/có lại kết nối, tóm tắt 3 giờ/lần)/Email và phục vụ
    dashboard. Xác suất mưa lấy từ Open-Meteo Ensemble (ECMWF/GFS/ICON), hiệu chỉnh theo số Google nhập ở dashboard,
    cộng thêm khi YL-83 đang báo mưa.
 4. **Huấn luyện offline** (`ml/`) tạo mô hình dự báo thời tiết cho backend. Cảnh báo khí không dùng mô hình AI.

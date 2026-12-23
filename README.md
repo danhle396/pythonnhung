@@ -7,7 +7,7 @@
 Sinh viên thực hiện: Lê Thành Danh (23CE010), Nguyễn Bá Thiện (23CE076).
 
 ESP32 đọc DHT22, BMP280 (đã cháy, bỏ qua), BH1750, YL-83, MQ-2 → cảnh báo khí/khói 4 cấp **ngay tại edge** (theo luật: ngưỡng ppm,
-độ dốc, nhiệt độ tăng + hysteresis/debounce; chạy cả khi mất mạng) → MQTT → backend Python dự báo thời tiết 1h/3h/6h (số đo trạm + dự báo Open-Meteo phát hành trước ≥ 1 ngày),
+độ dốc, nhiệt độ tăng + hysteresis/debounce; chạy cả khi mất mạng) → MQTT → backend Python dự báo thời tiết 1h/3h/6h (số đo trạm + dự báo Open-Meteo phát hành trước ≥ 1 ngày; trạm im thì dùng số Open-Meteo),
 xác nhận và leo thang cảnh báo, gửi Telegram (cảnh báo khí, mất/có lại kết nối, tóm tắt thời tiết 3 giờ/lần) và Email
 → dashboard realtime. **Toàn bộ mã nguồn là Python** (firmware ESP32 viết bằng MicroPython); học máy chỉ dùng cho
 dự báo thời tiết, bằng thư viện chuẩn: **LightGBM** (GBDT dự báo), **scikit-learn** (Ridge, Logistic, hiệu chỉnh isotonic),
@@ -96,7 +96,7 @@ nhãn ghi bởi `tools/label_logger.py`.
 - Sơ đồ (draw.io, 3 trang: sơ đồ khối · CSDL · luồng cảnh báo): `docs/architecture/system_block_diagram.drawio` ·
   giải thích: `docs/architecture/diagrams.md`
 - Toàn dự án theo mô hình Input – Xử lý – Output: `docs/architecture/ipo.md` · Firmware: `firmware/README.md`
-- **Slide**: `docs/report/VKU_SLIDE_Newbie_v3.pptx` (bản mới nhất 2026-12-17; `_v2` bản 2026-12-16, `VKU_SLIDE_Newbie.pptx` bản 2026-11-27)
+- **Slide**: `docs/report/VKU_SLIDE_Newbie_v4.pptx` (bản mới nhất 2026-12-23; `_v3` 2026-12-17, `_v2` bản 2026-12-16, `VKU_SLIDE_Newbie.pptx` bản 2026-11-27)
 - Bằng chứng giám sát so với Google: `docs/evidence/google_check/` (ảnh + số mỗi lượt, mục lục `INDEX.md`), trang **Bằng chứng** trên dashboard
 
 ### Sinh lại sơ đồ

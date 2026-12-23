@@ -4,7 +4,7 @@
 > Phiên làm việc tiếp theo: đọc `task.md` (mục 0 — 3 nguyên tắc bắt buộc, trong đó **Nguyên tắc 3: luôn đồng bộ mọi thứ**)
 > → file này, rồi làm tiếp mục "CÒN LẠI" theo thứ tự. Cập nhật file này và `task.md` sau mỗi hạng mục hoàn thành.
 
-Cập nhật lần cuối: 2026-12-18 (trạm offline vẫn dự báo nhiệt/ẩm từ Open-Meteo; 112 test pass)
+Cập nhật lần cuối: 2026-12-23 (trạm chuyển sang hotspot laptop, home Wi-Fi là đường lùi; 115 test pass)
 
 ## ĐÃ XONG (đã chạy và kiểm chứng)
 
@@ -521,3 +521,31 @@ Cập nhật lần cuối: 2026-12-18 (trạm offline vẫn dự báo nhiệt/�
 - **Đã nạp 12:40 18/12 qua Wi-Fi (OTA), lần đầu dùng OTA trên board thật.** USB không dùng được: cắm 2 cáp, board có điện (khởi động lại) nhưng Windows không thấy thiết bị nào (không CH9102/COM3, không sự kiện PnP) → nghi cáp chỉ sạc hoặc giắc USB trên board lỏng. Cách làm: `deploy.py --ota firmware/build/ota` (18 file, không có `credentials.py`), `http.server 8099` (8080 đã bị AgentService giữ), `POST /api/devices/station01/cmd {"cmd":"ota","url":"http://192.168.2.125:8099/manifest.json"}`. Trạm tải đủ 18 file trong 4 s rồi tự khởi động lại; tắt máy chủ tạm sau đó.
 - Kiểm tra sau nạp: status fw **2.1.2**, `idf_free_heap` 14636 (như cũ), `received_at − ts` TB 1,56 s / max 2,46 s, không khoảng hở > 8 s, 1 lần nối MQTT. Chưa thấy trực tiếp NTP chạy (không có cổng nối tiếp để xem log); sẽ biết qua độ lệch giờ ở lần khởi động lại sau hoặc sau 1 giờ.
 - Loạt tin "mất kết nối ngắn" 12:37–12:40 là do cắm rút cáp (trạm khởi động lại) và lần khởi động lại sau OTA, không phải Wi-Fi. Bật lại lịch `aiot-google-check`.
+
+### 2026-12-23 17:44 — Trạm chuyển sang Wi-Fi hotspot của laptop (người dùng yêu cầu)
+- Hotspot Windows (Mobile hotspot) của laptop: tên `test99`, băng tần 2,4 GHz đặt cố định (đọc qua WinRT), laptop trong mạng này luôn có IP **192.168.137.1** nên broker ở đó, cổng 11883.
+- `firmware/src/credentials.py` (git bỏ qua) viết lại: mỗi lần khởi động quét Wi-Fi (2 lần); **thấy `test99` thì dùng hotspot + broker 192.168.137.1, không thấy thì dùng Wi-Fi nhà** `Tro Bao Tran T4.1` + broker 192.168.2.125. Chọn mạng chỉ lúc khởi động. Đường lùi này có vì cổng USB board vẫn hỏng: nếu hotspot lỗi, tắt hotspot rồi rút/cắm nguồn trạm là về lại Wi-Fi nhà. Bản gốc lưu thư mục tạm của phiên (`bak_cred_2026-12-23`). Kiểm tra logic bằng `network` giả: 5 tình huống đúng; `mpy-cross` biên dịch được.
+- Nạp bằng OTA chỉ gồm `credentials.py` (manifest `cred-2026-12-23`), máy chủ HTTP tạm gắn riêng 192.168.2.125:8099 rồi tắt. Trạm tải 17:44:25, khởi động lại, **nối hotspot sau ~12 s** (khách của hotspot: MAC ec:e3:34:23:21:44, 192.168.137.213, RSSI −18/−23), fw 2.1.2, bộ nhớ Wi-Fi 14,7 KB, không khoảng hở sau 17:45:10.
+- Lần khởi động lại thứ hai 17:45:10 có `reset_reason` = 1 (mất điện rồi có lại), không phải lỗi firmware; nghi dây nguồn/giắc.
+- Lưu ý khi dùng: hotspot phải bật **trước** khi cấp nguồn cho trạm; Windows có thể tự tắt hotspot khi không có thiết bị; ở trường laptop cần có Internet cho link và Telegram.
+
+### 2026-12-23 17:57 — Đổi sang board ESP32 mới (USB tốt), nạp fw 2.1.2 qua COM5
+- Board cũ không còn nhận USB (2 cáp). Board mới: ESP32 thường, flash 4 MB, MAC 5c:01:3b:9c:f7:30, cầu USB CP210x → **COM5**, đã có MicroPython 1.29.0 ESP32_GENERIC nên không nạp lại MicroPython.
+- Trên board mới có sẵn `boot.py`, `config.py`, `main.py` của **dự án khác** (ESP32 + DHT → Node-RED qua MQTT); đã sao lưu vào `_backup_board_moi_2026-12-23/` trước khi ghi đè. `deploy.py` tự xoá `config.py` cũ nên không che `config.mpy`.
+- `python firmware/deploy.py --port COM5`: 19 file (18 firmware + `credentials.py` ưu tiên hotspot `test99`, lùi về Wi-Fi nhà). Log nối tiếp: chọn `test99` → broker 192.168.137.1; **NTP chạy ngay sau khởi động** (pool.ntp.org ETIMEDOUT, time.google.com thành công) — bằng chứng đầu tiên cho sửa NTP của fw 2.1.2; MQTT nối; hotspot ghi nhận 5c:01:3b:9c:f7:30 ở 192.168.137.248.
+- Backend: online, fw 2.1.2, idf_free_heap 14812, RSSI −31, trễ ~2 s. Cảm biến: **DHT22 không có số** (`sensor_ok.dht` false: chưa cắm hoặc sai chân GPIO 4), YL-83 có số (3145, khô), MQ-2 142 mV (đáy ADC, giống lúc không khí sạch nên chưa biết đã cắm hay chưa), BMP280/BH1750 không có (đúng như cũ).
+- Chưa commit. Chưa hiệu chuẩn MQ-2: bảng `device_configs` trống và chưa có lệnh calibrate nào, `gas_rs_r0` = 17,106 trùng board cũ nên board cũ cũng chưa hiệu chuẩn; cần quyết định có hiệu chuẩn không.
+
+### 2026-12-23 18:10 — Rà đồng bộ tài liệu
+- Mã đã commit và push tới `3359284` (20/12): dự báo `open-meteo`, NTP fw 2.1.2, 115 test pass (ml 29, backend 37, firmware 37, dashboard 12) — chạy lại 18:07, đều pass.
+- Sửa cho khớp: `task.md` (TRẠNG THÁI 23/12: hotspot, board mới COM5, dự báo khi trạm im, link công khai chết), `firmware/README.md` (OTA cổng khác + credentials chỉ gồm 1 file, quét hotspot, NTP), `docs/architecture/ipo.md` (IPO-4 nguồn Open-Meteo khi trạm im).
+- **Chưa làm** (cần người dùng quyết): sơ đồ khối draw.io chưa có luồng Open-Meteo→backend lúc trạm im; slide `VKU_SLIDE_Newbie_v3.pptx` (17/12) chưa nói tới dự báo dự phòng, hotspot, NTP, board mới (làm slide `_v4` + vẽ lại sơ đồ nếu "đồng bộ dự án" đầy đủ); link công khai đang chết; chưa commit các sửa 18–23/12 của PROGRESS/task/README/ipo.
+
+### 2026-12-23 18:30 — Đồng bộ đầy đủ (người dùng tự commit/push)
+- `system_block_diagram.drawio` sửa tại chỗ (chỉ đổi chữ ô ESP32, Backend, Open-Meteo và nới 3 ô dưới); vẽ lại `system_block_diagram-1.png`. Thêm: NTP mỗi giờ, Wi-Fi hotspot laptop lùi về Wi-Fi nhà, đầu vào dự báo "trạm + NWP (trạm im: Open-Meteo)".
+- Slide mới **`VKU_SLIDE_Newbie_v4.pptx`** (v1–v3 giữ nguyên): trang 4 thay ảnh sơ đồ, chữ Edge và Cloud ghi hotspot/NTP/dự báo khi trạm im. Kiểm bằng PowerPoint, validate đạt.
+- Cập nhật `README.md`, `task.md`, `docs/architecture/diagrams.md`. Sao lưu bản cũ ở `_backup_sync_2026-12-23/`.
+- Mục "chưa làm" của ghi chú 18:10 nay đã xong, trừ link công khai (đang chết) và commit/push (người dùng tự làm).
+
+### 2026-12-23 18:45 — Link công khai chạy lại
+- `cloudflared` đã tắt (không rõ lý do), link cũ `connect-heroes-make-particles` chết. Người dùng đồng ý chạy lại: link mới **`https://flood-messaging-style-scotland.trycloudflare.com/`** → container `guest`, trả 200 và đúng trang Streamlit. **Mã QR cũ không dùng được, cần in QR mới cho thầy.** Đã sửa link trong `CLAUDE.md`, `task.md`. (Các dòng cũ trong PROGRESS giữ nguyên làm lịch sử.)

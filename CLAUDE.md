@@ -13,7 +13,7 @@
 
 ## Link công khai cho thầy (đặt 2026-12-17, theo người dùng) — LUẬT
 
-- Người dùng chỉ đưa mã QR của link `https://connect-heroes-make-particles.trycloudflare.com/` cho thầy quét.
+- Người dùng chỉ đưa mã QR của link `https://flood-messaging-style-scotland.trycloudflare.com/` cho thầy quét.
   Link là Cloudflare quick tunnel: `C:\Users\ADMIN\cloudflared\cloudflared.exe tunnel --url http://127.0.0.1:8502`
   → container `vku-aiot-guest` (service `guest` trong `docker-compose.yml`, cùng code dashboard, **tự đăng nhập admin giống localhost** — người dùng chọn 2026-12-17, chấp nhận ai có link cũng bấm được nút điều khiển).
 - **Mỗi lần sửa gì phải đưa lên link này luôn**, không chỉ localhost:8501. Sửa dashboard:

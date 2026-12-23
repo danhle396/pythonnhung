@@ -9,17 +9,18 @@
 > **Tên tiếng Anh:** An AIoT Station for Environment Monitoring, Short-Term Weather Forecasts, and Warnings of Flammable Gas and Smoke by Danger Level, Using Edge–Cloud AI on ESP32 and MQTT.
 > **Sinh viên thực hiện:** Lê Thành Danh (23CE010), Nguyễn Bá Thiện (23CE076).
 
-> **TRẠNG THÁI (2026-12-17): Phase 1 (phần mềm + ML) ✅ | 1.7 Mưa miễn phí ⚠️ 62 giờ Google nhưng mới 2/3 ngày để học lại | 2.2 Phần cứng ✅ trạm chạy ngoài trời bằng sạc dự phòng | 2.5–2.6 Đo đạc hiện trường ⚠️ giám sát so với Google đang chạy, thí nghiệm khí ❌**
+> **TRẠNG THÁI (2026-12-23): Phase 1 (phần mềm + ML) ✅ | 1.7 Mưa miễn phí ⚠️ 62 giờ Google nhưng mới 2/3 ngày để học lại | 2.2 Phần cứng ✅ trạm chạy ngoài trời bằng sạc dự phòng | 2.5–2.6 Đo đạc hiện trường ⚠️ giám sát so với Google đang chạy, thí nghiệm khí ❌**
 > - **Dự báo nhiệt/ẩm (huấn luyện lại 2026-12-17, người dùng duyệt):** đầu vào = số đo trạm (DHT22, lượt chạy liên tục hiện tại) + **dự báo Open-Meteo phát hành trước ≥ 1 ngày** (Previous Runs `*_previous_day1`: thay đổi nhiệt/ẩm, mây, mưa 1/3/6 h); **bỏ áp suất** (BMP280 đã cháy). Tập test 2026: MAE T 1h **0,358 °C** (target < 1,0) | MAE H 1h **2,186 %RH** (target < 5) | F1 mưa 3h **0,845** (target > 0,75). Không dùng Historical Forecast API (rò rỉ tương lai: thử ra MAE 0,05)
 > - **Giám sát so với Google (luật ở `CLAUDE.md`)**: lịch `aiot-google-check` 3 giờ/lần, đánh giá theo **lượt pin** (mất số > 10 phút = lượt mới), sai số **cộng dồn**, chỉ "đạt" khi < 10 **và** ≥ **4 ngày**. Cộng dồn tới 13:52 17/12: nhiệt **11,34 % (chưa đạt** — DHT22 trong vỏ nóng hơn ngoài trời vài độ, người dùng chấp nhận, ghi đúng số), ẩm 4,87 % (1/4 ngày), mưa 9,56 điểm (2/4 ngày). Mỗi lượt lưu ảnh + số vào `docs/evidence/google_check/` (`tools/evidence.py`), xem ở trang **Bằng chứng**
 > - Mưa hiển thị: Open-Meteo Ensemble hiệu chỉnh theo Google + YL-83; số Google đã nhập **62 giờ**, lệch TB **8,84 điểm**, **64,5 %** số giờ lệch ≤ 10
 > - **Telegram** ✅ bot `@vku_aiot_station_bot` (token chỉ trong `.env`): cảnh báo khí cấp 2–3, **báo mất / có lại kết nối** (luật, ghi thời gian mất bằng giây/phút; có lại < 1 phút = Wi-Fi chập chờn, 1–10 phút = chưa rõ nguyên nhân, quá 10 phút thêm tin "🪫 mất kết nối lâu: hết pin hoặc rút nguồn"), tóm tắt thời tiết **3 giờ/lần** (số đo hiện tại + dự báo theo giờ đồng hồ), nút "📨 Gửi thời tiết qua Telegram" trên trang Thiết bị
-> - **Link công khai cho thầy** (QR): `https://connect-heroes-make-particles.trycloudflare.com/` → container `guest` (cùng code dashboard, tự đăng nhập admin giống localhost từ 2026-12-17 — ai có link cũng điều khiển được trạm). Mỗi lần sửa phải build lại `dashboard guest` và mở link kiểm tra. Quick tunnel: khởi động lại `cloudflared` là đổi tên miền, QR cũ chết
+> - **Link công khai cho thầy** (QR): `https://flood-messaging-style-scotland.trycloudflare.com/` → container `guest` (cùng code dashboard, tự đăng nhập admin giống localhost từ 2026-12-17 — ai có link cũng điều khiển được trạm). Mỗi lần sửa phải build lại `dashboard guest` và mở link kiểm tra. Quick tunnel: khởi động lại `cloudflared` là đổi tên miền, QR cũ chết
 > - Test: **115 pass** (ml 29 · backend 37 · firmware 37 · dashboard 12) | Docker: backend + dashboard + guest build lại 2026-12-17, healthy
 > - Phần cứng: **BMP280 đã cháy** (bỏ qua lỗi, áp suất không còn là đầu vào); BH1750 không có số; DHT22, YL-83, MQ-2 chạy. Firmware **2.1.2** (nạp qua Wi-Fi/OTA 18/12 12:40) — đồng bộ NTP mỗi lần khởi động và mỗi giờ, `TELEMETRY_PERIOD_MS = 5000`, tự kết nối lại MQTT sau 22,5 s không nghe broker (lần 14:07 17/12: Wi-Fi nghẽn ~22 s, mất 4 mẫu QoS 0, trạm không reset)
+> - **Mạng và board (2026-12-23):** trạm dùng Wi-Fi hotspot `test99` của laptop (broker 192.168.137.1); `credentials.py` quét lúc khởi động, không thấy hotspot thì lùi về Wi-Fi nhà (192.168.2.125). Đã đổi sang **board ESP32 mới** (USB tốt, COM5, MAC 5c:01:3b:9c:f7:30) nạp fw 2.1.2 qua USB; board cũ hỏng cổng USB nên chỉ nạp được qua OTA. Trạm không gửi số vẫn dự báo nhiệt/ẩm từ Open-Meteo (nguồn `open-meteo`, không tính vào cộng dồn Google). ⚠️ DHT22 trên board mới đã có số; MQ-2 chưa hiệu chuẩn (cả 2 board). ⚠️ **Link công khai đã đổi sang tên miền mới 23/12 18:45 — cần in QR mới.
 > - Edge: **luật 4 cấp** ✅ (không mô hình AI cho khí) | ⚠️ chưa có thí nghiệm khí có nhãn → chưa có bảng Recall / báo động giả / độ trễ
-> - Sơ đồ khối (drawio trang 1) khớp code 2026-12-17: BMP280 đã cháy, đầu vào dự báo = số đo trạm + Open-Meteo Previous Runs, Telegram (khí, kết nối, tóm tắt 3 giờ), trang Bằng chứng → ảnh mới ở slide 4 (`VKU_SLIDE_Newbie_v3.pptx`)
-> - Tài liệu nộp: slide `VKU_SLIDE_Newbie_v3.pptx` (bản mới nhất; v1, v2 giữ nguyên); báo cáo `bao_cao.md/.docx` **đã xoá** (người dùng, 2026-11-27)
+> - Sơ đồ khối (drawio trang 1) khớp code 2026-12-23: BMP280 đã cháy, đầu vào dự báo = số đo trạm + Open-Meteo Previous Runs, Telegram (khí, kết nối, tóm tắt 3 giờ), trang Bằng chứng → ảnh mới ở slide 4 (`VKU_SLIDE_Newbie_v3.pptx`)
+> - Tài liệu nộp: slide `VKU_SLIDE_Newbie_v4.pptx` (bản mới nhất 23/12; v1, v2, v3 giữ nguyên); báo cáo `bao_cao.md/.docx` **đã xoá** (người dùng, 2026-11-27)
 > - **Bước tiếp theo NGAY:** để lịch giám sát chạy thêm ≥ 2 ngày (đủ 4 ngày); ngày thứ 3 trở đi bấm **Học lại hiệu chỉnh** mưa; làm thí nghiệm khí có nhãn (độ trễ, Recall, báo động giả)
 
 **Cách cập nhật file này (sau MỖI lần thay đổi):** (1) sửa khối **TRẠNG THÁI** ở trên — ngày, số liệu, số test, cảnh báo, bước
@@ -77,7 +78,7 @@ Open-Meteo Ensemble → tỉ lệ phương án ≥ θ mm → hiệu chỉnh theo
 > 1. **Sơ đồ draw.io:** so từng ô/mũi tên của `system_block_diagram.drawio` (trang 1 sơ đồ khối, 2 CSDL, 3 luồng cảnh báo)
 >    và `wiring.drawio` với code hiện tại; chỗ nào thay đổi thì **vẽ lại** — sửa trực tiếp ô trong file (người dùng có chỉnh
 >    tay, không sinh lại cả trang) → xuất PNG `tools/render_drawio.py` → mở ảnh kiểm tra chữ không tràn ô.
-> 2. **Slide (bản mới nhất `VKU_SLIDE_Newbie_v3.pptx`, không ghi đè bản cũ):** thay ảnh (trang 4 = `system_block_diagram-1.png`, trang 5–6 = `wiring-1/2.png`) và sửa chữ
+> 2. **Slide (bản mới nhất `VKU_SLIDE_Newbie_v4.pptx`, không ghi đè bản cũ):** thay ảnh (trang 4 = `system_block_diagram-1.png`, trang 5–6 = `wiring-1/2.png`) và sửa chữ
 >    trên slide cho khớp; kiểm tra ảnh trong slide trùng với PNG mới nhất.
 > 3. **Tài liệu:** `README.md`, `docs/architecture/*.md`, `firmware/README.md`, `task.md` (TRẠNG THÁI + mục liên quan),
 >    `PROGRESS.md` (đợt mới).
@@ -92,7 +93,7 @@ Open-Meteo Ensemble → tỉ lệ phương án ≥ θ mm → hiệu chỉnh theo
 > | API REST/WS (`backend/app/api/`)                | `dashboard/app.py` + `dashboard/tests/` (fixture), `task.md` §2.2.6, `README.md`                                                                                                            |
 > | Target / feature / model ML                     | `ml/configs/*.json`, `ml/src/features.py`, `ml/models/registry.json`, `docs/report/results_*.md`, forecast service, dashboard, `task.md` §1.3–1.7, slide |
 > | Kiến trúc / luồng xử lý                         | `docs/architecture/system_block_diagram.drawio`, `ipo.md`, `diagrams.md`, `sequences.md`, xuất PNG `tools/render_drawio.py` → `system_block_diagram-N.png`, `task.md` Pipeline + §2.1, **slide 4** (thay ảnh + chữ)                                   |
-> | Ảnh sơ đồ PNG bất kỳ                            | slide `VKU_SLIDE_Newbie_v3.pptx` (trang 4: sơ đồ khối; trang 5–6: đấu dây) phải dùng đúng ảnh mới                                                                                              |
+> | Ảnh sơ đồ PNG bất kỳ                            | slide `VKU_SLIDE_Newbie_v4.pptx` (trang 4: sơ đồ khối; trang 5–6: đấu dây) phải dùng đúng ảnh mới                                                                                              |
 > | Số lượng test                                   | `README.md` (mục Kiểm thử), `PROGRESS.md`, `task.md` TRẠNG THÁI + §2.3                                                                                     |
 > | KPI / số liệu kết quả                           | `task.md` TRẠNG THÁI + Metrics Mục Tiêu, `README.md`, slide                                                                                                                               |
 > | Xoá / đổi tên tính năng, file, module           | `grep` toàn repo tìm tham chiếu cũ (code, test, tài liệu, sơ đồ, slide) và xoá hết; bảng CSDL bị bỏ phải có migration `drop`                                                                                 |
@@ -435,7 +436,7 @@ final/
 ├── docs/
 │   ├── hardware/               # gen_wiring_drawio.py → wiring.drawio, wiring-1/2.png
 │   ├── architecture/           # mqtt.md, ipo.md, diagrams.md, sequences.md; system_block_diagram.drawio (3 trang) → -1/2/3.png
-│   └── report/                 # results_*.md, VKU_SLIDE_Newbie.pptx, _v2, VKU_SLIDE_Newbie_v3.pptx (mới nhất)
+│   └── report/                 # results_*.md, VKU_SLIDE_Newbie.pptx, _v2, _v3, VKU_SLIDE_Newbie_v4.pptx (mới nhất)
 ├── firmware/                   # MicroPython cho ESP32 (chỉ Python)
 │   ├── README.md               # nạp MicroPython, credentials.py, deploy, checklist trước khi cấp điện
 │   ├── deploy.py               # biên dịch .mpy (mpy-cross) + chép lên board bằng mpremote; tạo gói OTA

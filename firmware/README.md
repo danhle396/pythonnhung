@@ -42,7 +42,11 @@ python -m mpremote connect COM5 repl         # xem log, Ctrl-] để thoát
 - Dùng **Thonny**: `python firmware/deploy.py --source --port COM5` (chép nguyên `.py`), hoặc mở từng file trong
   `firmware/src/` rồi *Save as… → MicroPython device*.
 - Cập nhật qua mạng: `python firmware/deploy.py --ota build/ota`, `python -m http.server 8080 -d build/ota`, rồi gửi
-  lệnh `{"cmd":"ota","url":"http://<IP máy>:8080/manifest.json"}` từ dashboard/API.
+  lệnh `{"cmd":"ota","url":"http://<IP máy>:8080/manifest.json"}` từ dashboard/API. Cổng 8080 có thể đã bị dịch vụ khác giữ (đã gặp ở máy này): dùng cổng khác,
+  gắn `http.server` vào IP máy (`--bind`). Gói OTA có thể chỉ gồm `credentials.py` (manifest `{"version":"...","files":["credentials.py"]}`).
+- `credentials.py` là file Python nên có thể quét Wi-Fi lúc khởi động để chọn mạng: bản đang dùng ưu tiên hotspot laptop (`test99`, broker
+  `192.168.137.1`, băng tần 2,4 GHz) và lùi về Wi-Fi nhà nếu không thấy. Để về nhà: tắt hotspot rồi rút/cắm nguồn trạm. Firmware 2.1.2 đồng bộ NTP
+  sau mỗi lần khởi động và mỗi giờ (RTC sai ~1,5 %, từng làm giờ lùi 200 s sau lần khởi động lại).
 - Đo thời gian Edge AI trên ESP32: `python -m mpremote connect COM5 run firmware/bench_device.py`.
 
 ## Đấu dây và kiểm tra trước khi cấp điện
