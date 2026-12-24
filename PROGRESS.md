@@ -549,3 +549,10 @@ Cập nhật lần cuối: 2026-12-23 (trạm chuyển sang hotspot laptop, home
 
 ### 2026-12-23 18:45 — Link công khai chạy lại
 - `cloudflared` đã tắt (không rõ lý do), link cũ `connect-heroes-make-particles` chết. Người dùng đồng ý chạy lại: link mới **`https://flood-messaging-style-scotland.trycloudflare.com/`** → container `guest`, trả 200 và đúng trang Streamlit. **Mã QR cũ không dùng được, cần in QR mới cho thầy.** Đã sửa link trong `CLAUDE.md`, `task.md`. (Các dòng cũ trong PROGRESS giữ nguyên làm lịch sử.)
+
+### 2026-12-24 — Báo cáo và slide: vẽ lại sơ đồ, thêm nội dung, đổi tên demo
+- Vẽ lại 5 sơ đồ trắng đen (khối, luồng cảnh báo khí, CSDL, đấu dây 2 trang), bản Việt và `_en`; file `.drawio` sinh bằng script rồi vẫn sửa tay được. Đã thay vào 2 báo cáo và 2 bộ slide (VN, EN).
+- Báo cáo (VN + EN) thêm: Hình 3.1 luồng cảnh báo khí (mục 3.6), Bảng 3.3 tham số luật khí, mục 2.7 Docker Compose (Bảng 2.5), mục 5.7 sự cố mưa vào mạch (Hình 5.6, Bảng 5.8), thêm từ viết tắt. Người dùng xác nhận: BMP280 cháy và BH1750 hỏng sau khi dính nước, trước đó chạy bình thường.
+- Header báo cáo: Khoa (trái), GVHD (phải), tên chương + số trang ở footer. Tên khoa EN: Faculty of Electronics and Computer Engineering.
+- `demo/`: đổi tên 32 file theo nội dung; bảng tên cũ → mới ở `demo/_ten_cu_ten_moi.txt`.
+- Chưa commit.
