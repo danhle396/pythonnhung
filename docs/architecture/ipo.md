@@ -202,7 +202,7 @@ xuất file cho backend. Cảnh báo khí không dùng mô hình nên không có
 Chi tiết cách làm:
 - **Dự báo thời tiết**
   - Làm sạch dữ liệu: z-score cuộn, nội suy chỗ trống ≤ 3 giờ.
-  - 56 feature, không dùng thông tin tương lai. Target là mức thay đổi Δ = x(t+h) − x(t).
+  - 55 feature, không dùng thông tin tương lai. Target là mức thay đổi Δ = x(t+h) − x(t).
   - Chia theo thời gian: train 2021–2023, val 2024, test 2025.
   - So sánh Persistence, Holt-Winters, Ridge, GBDT, GRU; với mưa so sánh Logistic và GBDT. Có early stopping trên val.
   - Kết quả ghi ở `docs/report/results_forecast.md`.

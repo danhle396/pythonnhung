@@ -599,3 +599,43 @@ Cập nhật lần cuối: 2026-12-23 (trạm chuyển sang hotspot laptop, home
 - **Thử lại bằng khí bật lửa 16:32:** cấp 0 → 2 → 3 → 1 → 0, đỉnh 3031 mV (6981 ppm). Telegram nhận đủ tin cam, đỏ (3,3 s) và "ĐÃ AN TOÀN" (3,3 s sau khi trạm về cấp 0), đúng đường 3 → 1 → 0 trước đây bị thiếu tin.
 - ⚙ Còn lại: việc ngừng nhắc chưa kiểm chứng được trên thực tế, vì cả hai lần thử đều ack trước mốc nhắc 60 s (test đã phủ). Giới hạn đã biết: MQ-2 đứt dây giữa lúc báo động cũng làm cấp về 0 nên vẫn gửi tin an toàn, kèm tin lỗi cảm biến.
 - Chưa commit.
+
+### 2026-12-24 — Báo cáo và slide EN: sửa chỗ sai, thêm công thức, 3 lưu đồ, slide mới
+
+- Lưu đồ mới `docs/architecture/flowcharts_en.drawio` (firmware 2 luồng, luật khí 4 cấp, dự báo). Sửa tại chỗ `system_block_diagram_en.drawio`: khoá telemetry `(device_id, ts, seq)`, bỏ "< 1 s", thêm bước về cấp 0 và tin an toàn.
+- Báo cáo EN (38 trang): 19 công thức có đánh số, 3 lưu đồ, mục 5.8 thử khí bật lửa; sửa theo code: fw 2.1.3, luật mức mưa, bão hoà MQ-2, θ = 0,25 mm chọn tay, isotonic chưa bật, Email chưa cấu hình, link `guest` điều khiển được trạm, R0 chưa hiệu chuẩn nên ppm là ước lượng.
+- Slide EN 28 → 38: 3 lưu đồ, bảng cấp khí, 2 slide công thức, dữ liệu huấn luyện, thử tải, thử khí, hạn chế. Hai video đổi phụ đề sang tiếng Anh; ảnh test cập nhật.
+- Test 139 đạt: ml 29, backend 50, firmware 39, dashboard 21. Ảnh terminal ở slide 36 vẽ lại từ kết quả của lần chạy này.
+- Mưa so với Google: 102 lượt nhập lệch 9,64 điểm; tính mỗi giờ một lần (51 giờ, 4 ngày) là **10,93 điểm, quá 10**. Đã đủ điều kiện "Học lại hiệu chỉnh", chưa bấm.
+- Hai file tiếng Việt không sửa. Chưa commit.
+
+### 2026-12-24 — Ghi nguồn công thức vào báo cáo, slide EN và thư mục docs
+
+- Thêm 7 PDF vào `docs/`: datasheet MQ-2 (Hanwei), ví dụ MQ-2 của thư viện MQUnifiedsensor, Suomela (lọc trung vị), NIST (EWMA, bình phương tối thiểu), Sensirion (điểm sương), NIOSH (LPG).
+- Dự báo mưa, nhiệt, ẩm chỉ dẫn 4 bài báo có sẵn trong `docs/` (người dùng yêu cầu). Cả 4 bài không có: khoảng 95 % (1,96·RMSE), tỉ lệ ensemble (4.3), cộng điểm YL-83 (4.4). Báo cáo ghi (4.3), (4.4) là công thức của nhóm; (4.2) ghi giả định sai số phân bố chuẩn.
+- Báo cáo thêm mục [15]–[19]; slide 9, 23 ghi nguồn cạnh công thức, slide 8 ghi nguồn ngưỡng ppm, thêm slide 38 "References (2/2)" (39 slide).
+- Chưa commit.
+
+### 2026-12-24 — Rút gọn phần khí gas trong báo cáo, slide EN
+
+- Người dùng thấy quá nhiều file và phần khí khó hiểu. `docs/` chỉ giữ 3 PDF nguồn: MQ-2, MQUnifiedsensor, NIOSH; bỏ 4 PDF (lọc trung vị, NIST ×2, điểm sương).
+- Lưu đồ khí vẽ lại: so ppm với 2000/1000/300 → cấp 3/2/1/0. Luật phụ (ppm tăng nhanh, nhiệt tăng, trễ 15 %, 3/5 mẫu) chỉ còn ở Bảng 3.3 của báo cáo.
+- Báo cáo còn 14 công thức (bỏ R0, trung vị, độ dốc, luật cấp dạng công thức, max), tài liệu tham khảo [1]–[18]. Slide 9 còn 4 bước: lọc → Rs → ppm → cấp; danh mục slide [1]–[11].
+- Firmware và backend không đổi. Chưa commit.
+
+## 2026-12-24 — Bản tiếng Việt làm lại cho giống bản tiếng Anh (người dùng yêu cầu)
+
+- `BAOCAO_AIoT_Python_DoAn.docx` (38 trang, 14 công thức, nguồn [1]–[18]) và `VKU_SLIDE_AIoT_Python_DoAn.pptx` (39 slide): cùng nội dung, số liệu, công thức, thứ tự với bản tiếng Anh; dùng lại câu chữ bản Việt cũ khi còn đúng. Bỏ phần "vỏ chống mưa làm lại" (chưa làm thật), 115 → 139 test.
+- Lưu đồ mới `docs/architecture/flowcharts.drawio` (+3 PNG). Sửa tại chỗ `system_block_diagram.drawio`: khoá telemetry `device_id, ts, seq`; luồng khí bỏ "< 1 s", thêm bước 13–14.
+- Slide 28, 29 dùng bảng lấy từ `results_forecast.md` và 4 dòng cuối `check.txt` lượt 18/12 18:28. Video là bản gốc phụ đề tiếng Việt.
+- Còn chữ tiếng Anh: ảnh dashboard ở slide 18 và ảnh cấp 3 ở slide 36 (không có ảnh gốc tiếng Việt).
+- Đã xem bản xuất PDF của cả hai file; chưa phát thử video trong PowerPoint. Hai file tiếng Anh không đổi. Chưa commit.
+- Slide 20 (cả bản Việt và Anh): thay bằng video `demo/Video trong nhà 01 mái che trên tay và dashboard.mp4` (người dùng yêu cầu): xịt khí bật lửa, dashboard lên cấp 3. Giữ nguyên thời lượng 14,5 s và âm thanh gốc, thêm nền mờ hai bên và phụ đề theo từng ngôn ngữ.
+- Bỏ số "22 mm" của khe hở dưới mái ở slide 17, mục 5.7 và Bảng 5.8, cả bản Việt và Anh (người dùng yêu cầu).
+- Slide 15: chú thích ảnh mạch in đổi thành "Mạch PCB" / "PCB" (người dùng yêu cầu).
+- Slide 15 (cả hai bản): ảnh mạch thay bằng `demo/Ảnh phần cứng 03 mặt sau mạch in nền sáng.jpg` (người dùng yêu cầu).
+- Slide 4: chú thích "tại edge" / "at the edge" đổi thành "tại trạm" / "on the station" (người dùng yêu cầu).
+- Slide 8, 9, 23 (cả hai bản): thêm link mở nguồn công thức ở cuối slide (đường dẫn tương đối tới `docs/*.pdf`, file báo cáo, trang NIST). Slide phải nằm cùng thư mục với `docs/` và file báo cáo thì link mới mở được. Đối chiếu: 12/14 công thức báo cáo có trên slide; thiếu (3.2) điểm sương và (4.7) sai số cộng dồn.
+- Slide 9 thêm công thức điểm sương (3.2), slide 23 thêm sai số cộng dồn (4.7), slide 38 thêm tài liệu [12] Sensirion; thêm `docs/Sensirion Dew-point Calculation.pdf`. Cả hai bản slide nay có đủ 14/14 công thức của báo cáo.
+- Slide 9, 23: bỏ link tới file báo cáo, chỉ giữ link nguồn công thức (người dùng yêu cầu).
+- Báo cáo (cả hai bản) xếp lại còn 3 chương theo yêu cầu người dùng: chương 3 cũ → mục 2.7, chương 4 cũ → 2.8, Docker Compose → 2.9, chương 5 cũ → chương 3, chương 6 cũ → phần Kết luận không đánh số; thêm đề mục 2.3.1, 2.3.2. Nội dung giữ nguyên, chỉ viết lại đoạn "Kết cấu báo cáo" và đánh lại số hình, bảng, công thức, tham chiếu (điểm sương nay là (2.2), sai số cộng dồn (2.9)).
