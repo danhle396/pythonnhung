@@ -67,9 +67,9 @@ Model mới chỉ được thăng cấp trong `ml/models/registry.json` khi tố
 ## Kiểm thử
 ```bash
 cd ml && pytest -q                    # 29 test: feature, luật edge ≡ firmware, Holt-Winters ≡ statsmodels, ensemble mưa
-cd backend && pytest -q tests         # 37 test API, ingest, cảnh báo, forecast (mưa ensemble, học theo số Google, Open-Meteo, BMP280 cháy), Telegram, integration với Mosquitto thật
-pytest -q firmware/tests              # 37 test firmware MicroPython chạy trên PC (logic, driver, toàn luồng, mpy-cross)
-pytest -q dashboard/tests             # 12 test: 7 trang dashboard + ack + gửi cấu hình + khung mưa so với Google + trang Bằng chứng + nhãn tin kết nối (API giả)
+cd backend && pytest -q tests         # 50 test API, ingest, cảnh báo, forecast (mưa ensemble, học theo số Google, Open-Meteo, BMP280 cháy), Telegram, integration với Mosquitto thật
+pytest -q firmware/tests              # 39 test firmware MicroPython chạy trên PC (logic, driver, toàn luồng, mpy-cross)
+pytest -q dashboard/tests             # 21 test: 7 trang (kể cả không còn chữ tiếng Việt) dashboard + ack + gửi cấu hình + khung mưa so với Google + trang Bằng chứng + nhãn tin kết nối (API giả)
 python tools/load_test.py --devices 50 --duration 60 --api http://localhost:8000
 ```
 

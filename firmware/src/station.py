@@ -5,7 +5,7 @@ import payloads
 from alert import (BUZZER_CONTINUOUS, BUZZER_INTERMITTENT, CAUSE_CLOUD, CAUSE_TEST, LED_GREEN, LED_RED_BLINK,
                    LED_RED_SOLID, LED_YELLOW, Actions, AlertManager, cause_list)
 from compat import allocate_lock, epoch, has_time, isnan, ticks_diff, ticks_ms
-from edge_gas import EdgeGas, EdgeOutput, mq2_calibrate_r0
+from edge_gas import FAULT_SATURATED, EdgeGas, EdgeOutput, mq2_calibrate_r0
 from readings import SensorData, SensorProcessor
 
 
@@ -151,7 +151,9 @@ class Station:
 
         ts = epoch() if has_time() else 0
         d = self.proc.process(raw, ts)
-        o = self.edge.step(d.mq2.ppm, 25.0 if isnan(d.temp) else d.temp, d.gas_ok)
+        # Bão hoà = khí vượt thang đo: vẫn chạy luật để còi kêu. Chỉ mất tín hiệu mới đưa cấp về 0.
+        gas_usable = d.gas_ok or d.gas_fault == FAULT_SATURATED
+        o = self.edge.step(d.mq2.ppm, 25.0 if isnan(d.temp) else d.temp, gas_usable)
         act = self.alerts.update(o.level, now)
         self.out, self.act = o, act
 

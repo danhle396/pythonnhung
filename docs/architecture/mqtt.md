@@ -81,7 +81,7 @@ Cảm biến lỗi thì trường tương ứng gửi `null`. Backend loại cá
 ```
 
 - `type` có 3 giá trị: `gas`, `sensor_fault`, `test`.
-  - Với `sensor_fault`, trường `fault` cho biết lỗi gì: 1 = kẹt, 2 = mất kết nối, 3 = bão hoà.
+  - Với `sensor_fault`, trường `fault` cho biết lỗi gì: 1 = kẹt, 2 = mất kết nối, 3 = bão hoà (vẫn giữ báo động khí).
 - `cause` cho biết luật nào làm lên cấp. `edge_level` là cấp do luật trên trạm đưa ra; `level` là cấp cuối sau khi
   tính cả lệnh leo thang từ cloud (`cloud_escalation`) hoặc thử còi.
 - Backend tự tạo thêm cảnh báo `device_offline` với `source = cloud`.

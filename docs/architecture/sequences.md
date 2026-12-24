@@ -19,7 +19,7 @@ Sơ đồ tuần tự: `system_block_diagram.drawio`, trang 3 (ảnh `system_blo
 - **Cloud gửi thông báo theo cấp** (bước 6): cấp 2 gửi Telegram; cấp 3 gửi Telegram và Email.
 - **Leo thang** (bước 7–10): cứ 30 s, cloud xem ppm trong 10 phút gần nhất. Nếu ppm tăng đều, cloud gửi lệnh
   `escalate` để trạm nâng cấp.
-- **Nhắc lại** (bước 11–13): cảnh báo cấp 3 được gửi lại mỗi 60 s cho tới khi có người bấm "✅ Đã xử lý".
+- **Nhắc lại** (bước 11–13): cảnh báo cấp 3 được gửi lại mỗi 60 s cho tới khi khí về cấp 0 hoặc có người bấm "✅ Đã xử lý". Khí về cấp 0 sau cấp 2–3 thì gửi tin "ĐÃ AN TOÀN".
 
 ## Luồng dự báo thời tiết
 

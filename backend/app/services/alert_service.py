@@ -45,6 +45,7 @@ class AlertService:
         self.cloud_level: dict[str, int] = {}
 
     def on_edge_alert(self, a, recv_t: float | None = None):
+        all_clear = False  # khí về cấp 0 sau một đợt đã lên cấp 2–3 (kể cả khi hạ dần qua cấp 1) → gửi tin an toàn
         with self.lock, session_scope() as s:
             if a.seq is not None:
                 dup = s.scalars(select(Alert).where(Alert.device_id == a.device_id, Alert.seq == a.seq,
@@ -60,16 +61,19 @@ class AlertService:
                 self.edge_level[a.device_id] = a.level
                 if a.level == 0:
                     self.cloud_level[a.device_id] = 0
+                    all_clear = a.type == "gas" and (a.prev_level or 0) >= 2
                     for o in s.scalars(select(Alert).where(Alert.device_id == a.device_id,
                                                            Alert.resolved_at.is_(None), Alert.level > 0,
                                                            Alert.type.in_(["gas", "test"]))):
                         o.resolved_at = dt.datetime.now(dt.timezone.utc)
+                        all_clear = all_clear or (a.type == o.type == "gas" and o.level >= 2)
             s.expunge(row)
         self.hub.publish_threadsafe("alert", self.to_dict(row))
-        self.dispatch(row, recv_t=recv_t)
+        self.dispatch(row, recv_t=recv_t, all_clear=all_clear)
         return row
 
-    def dispatch(self, a: Alert, reminder=False, force=False, recv_t: float | None = None):
+    def dispatch(self, a: Alert, reminder=False, force=False, recv_t: float | None = None,
+                 all_clear=False):
         channels = []
         if a.type == "test":
             return []
@@ -79,13 +83,13 @@ class AlertService:
             channels = ["telegram", "email"]
         elif a.level == 2:
             channels = ["telegram"]
-        elif a.level == 0 and (a.prev_level or 0) >= 2:
+        elif all_clear:
             channels = ["telegram"]
         if not channels:
             return []
         key = (a.device_id, a.type, a.level)
         now = time.time()
-        if not (reminder or force):
+        if not (reminder or force or all_clear):
             last = self.last_notify.get(key)
             escalated = (a.prev_level or 0) < a.level
             if last and now - last < self.s.notify_cooldown_s and not escalated:
@@ -127,10 +131,11 @@ class AlertService:
         return True
 
     def reminders(self):
+        """Nhắc lại cảnh báo khí cấp 3 khi khí chưa hết (chưa có tin cấp 0) và chưa ai bấm xác nhận."""
         now = dt.datetime.now(dt.timezone.utc)
         with session_scope() as s:
-            rows = s.scalars(select(Alert).where(Alert.level >= 3, Alert.ack_ts.is_(None), Alert.type != "test",
-                                                 Alert.notify_count < 60)).all()
+            rows = s.scalars(select(Alert).where(Alert.level >= 3, Alert.ack_ts.is_(None), Alert.type == "gas",
+                                                 Alert.resolved_at.is_(None), Alert.notify_count < 60)).all()
             due = [r for r in rows if r.notified_at is None
                    or (now - as_utc(r.notified_at)).total_seconds() >= self.s.reminder_every_s]
             for r in due:

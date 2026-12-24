@@ -564,3 +564,38 @@ Cập nhật lần cuối: 2026-12-23 (trạm chuyển sang hotspot laptop, home
 - Hình 5.3–5.5 (báo cáo EN) và slide 17–19 (EN): dựng lại giao diện tiếng Anh từ số thật trong CSDL đúng thời điểm ảnh gốc (13:30 17/12, 18:29–18:30 18/12). RSSI −55 dBm lấy từ ảnh gốc vì CSDL không lưu.
 - Bỏ phần vỏ chống mưa (chưa làm thật) khỏi báo cáo và slide EN. Hai file tiếng Việt không sửa nữa.
 - Chưa commit.
+
+### 2026-12-24 — Slide EN: thay ô chữ và biểu đồ Python bằng kết quả thật
+
+- Slide 4, 13, 14, 21, 22, 26: dùng ảnh thật trong `demo/`, dashboard dựng lại từ CSDL đúng thời điểm (16/12 17:23 khí 5166 ppm; 17/12 13:30 BMP280, BH1750 lỗi), bảng kết quả trang Models, nhật ký so với Google, ảnh terminal chạy test.
+- CSDL: áp suất và ánh sáng có số tới 00:16 17/12 (mức mưa 2), sau đó mất hẳn.
+- Test 124 đạt: ml 29, backend 37, firmware 37, dashboard 21 (chạy trong container, chung mạng Mosquitto).
+- Chưa commit.
+
+### 2026-12-24 — Firmware 2.1.3: MQ-2 bão hoà không còn làm tắt còi
+
+- Lỗi: MQ-2 > 3250 mV trong 5 mẫu → `FAULT_SATURATED` → `gas_ok = False` → cấp bị ép về 0, còi tắt khi khí rất đậm.
+- Thực tế chưa từng xảy ra: trần ADC đo qua kênh YL-83 là 3134 mV (board cũ), 3145 mV (board mới, 184 mẫu); MQ-2 cao nhất 3079 mV.
+- Sửa ở `station.py`: bão hoà vẫn chạy luật và gửi `sensor_fault`; chỉ mất tín hiệu (< 5 mV) mới đưa cấp về 0. Giữ mốc 3250 mV.
+- Thêm 2 test (bão hoà giữ còi rồi tự tắt khi hết khí; mất tín hiệu thì im). Test bão hoà FAIL trên code cũ. Firmware 39 pass, đối chiếu luật khí (ml) 2 pass, chạy bằng `.venv` (Python hệ thống thiếu `mpy_cross`, `aiot_ml`).
+- **Đã nạp board** qua USB COM5 (15:48, MAC 5c:01:3b:9c:f7:30): khởi động 2.1.3, Wi-Fi `test99`, NTP, MQTT đều nối; DHT22, YL-83, MQ-2 có số. I2C không thấy BMP280/BH1750 (đã hỏng từ trước).
+- Sau khi nạp, MQ-2 có 2 đợt tăng từ nền 142 mV (người dùng xác nhận: thử bằng bật lửa): 15:49:30 đỉnh 2805 mV, còn trong 60 s làm nóng nên không báo động; 15:50:10–15:50:20 đỉnh 2926 mV (5759 ppm), trạm báo cấp 3 rồi tự về 0.
+- ⚙ Chưa thử bão hoà bằng khí thật trên board. Chưa commit.
+
+### 2026-12-24 — Telegram: ngừng nhắc khi hết khí, tin dễ hiểu
+
+- Lỗi (người dùng phát hiện khi thử bật lửa): khí về cấp 0 lúc 15:50:20 nhưng 15:51, 15:52 vẫn "[NHẮC LẠI] NGUY HIỂM", vì `reminders()` chỉ xét đã ack chưa, không xét `resolved_at`.
+- Sửa `alert_service.py`: chỉ nhắc cảnh báo **khí** cấp 3 **chưa kết thúc** và chưa ack. `sensor_fault` không nhắc (từ fw 2.1.3 có thể mang cấp 3 khi MQ-2 bão hoà, không bao giờ có `resolved_at`).
+- Sửa `notifier.py`: đổi mã (`led_red_solid`, `gas_ppm>2000`, `edge`…) thành câu tiếng Việt, chỉ nêu ngưỡng cao nhất; CSDL vẫn giữ mã gốc. Nút hiện tên Telegram của người bấm; CSDL vẫn lưu username/mã số vì dashboard công khai.
+- Thêm 8 ca test, đều FAIL trên code cũ. Backend 45 pass. Build lại backend; không cần nạp board, không cần build dashboard/guest.
+- Chưa commit.
+
+### 2026-12-24 — Telegram: luôn báo "ĐÃ AN TOÀN" khi khí về cấp 0
+
+- Người dùng thử khí bật lửa lúc 16:03 (fw 2.1.3): đỉnh 3033 mV (7013 ppm), tin đỏ tới Telegram sau 3,4 s kể từ mốc giờ của trạm (1 lần đo). Trạm hạ cấp 3 → 1 → 0 nên **không có tin kết thúc**: backend chỉ xét cấp ngay trước đó.
+- Sửa `alert_service.py`: đợt khí đã có cảnh báo cấp 2–3 thì khi về 0 luôn gửi một tin, không bị thời gian chờ 120 s chặn (hai đợt sát nhau vẫn có đủ tin). Đợt chỉ cấp 1 không gửi, vì không có tin báo động.
+- Tin mới: "🟢 ĐÃ AN TOÀN — Khí đã xuống dưới ngưỡng", kèm câu nhắc mở cửa và kiểm tra nguồn khí (người dùng chọn chữ "đã an toàn").
+- Thêm 5 ca test (4 ca FAIL trên code cũ). Backend 50 pass, đã build lại backend.
+- **Thử lại bằng khí bật lửa 16:32:** cấp 0 → 2 → 3 → 1 → 0, đỉnh 3031 mV (6981 ppm). Telegram nhận đủ tin cam, đỏ (3,3 s) và "ĐÃ AN TOÀN" (3,3 s sau khi trạm về cấp 0), đúng đường 3 → 1 → 0 trước đây bị thiếu tin.
+- ⚙ Còn lại: việc ngừng nhắc chưa kiểm chứng được trên thực tế, vì cả hai lần thử đều ack trước mốc nhắc 60 s (test đã phủ). Giới hạn đã biết: MQ-2 đứt dây giữa lúc báo động cũng làm cấp về 0 nên vẫn gửi tin an toàn, kèm tin lỗi cảm biến.
+- Chưa commit.

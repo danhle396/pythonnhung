@@ -15,8 +15,8 @@
 > - Mưa hiển thị: Open-Meteo Ensemble hiệu chỉnh theo Google + YL-83; số Google đã nhập **62 giờ**, lệch TB **8,84 điểm**, **64,5 %** số giờ lệch ≤ 10
 > - **Telegram** ✅ bot `@vku_aiot_station_bot` (token chỉ trong `.env`): cảnh báo khí cấp 2–3, **báo mất / có lại kết nối** (luật, ghi thời gian mất bằng giây/phút; có lại < 1 phút = Wi-Fi chập chờn, 1–10 phút = chưa rõ nguyên nhân, quá 10 phút thêm tin "🪫 mất kết nối lâu: hết pin hoặc rút nguồn"), tóm tắt thời tiết **3 giờ/lần** (số đo hiện tại + dự báo theo giờ đồng hồ), nút "📨 Gửi thời tiết qua Telegram" trên trang Thiết bị
 > - **Link công khai cho thầy** (QR): `https://flood-messaging-style-scotland.trycloudflare.com/` → container `guest` (cùng code dashboard, tự đăng nhập admin giống localhost từ 2026-12-17 — ai có link cũng điều khiển được trạm). Mỗi lần sửa phải build lại `dashboard guest` và mở link kiểm tra. Quick tunnel: khởi động lại `cloudflared` là đổi tên miền, QR cũ chết
-> - Test: **115 pass** (ml 29 · backend 37 · firmware 37 · dashboard 12) | Docker: backend + dashboard + guest build lại 2026-12-17, healthy
-> - Phần cứng: **BMP280 đã cháy** (bỏ qua lỗi, áp suất không còn là đầu vào); BH1750 không có số; DHT22, YL-83, MQ-2 chạy. Firmware **2.1.2** (nạp qua Wi-Fi/OTA 18/12 12:40) — đồng bộ NTP mỗi lần khởi động và mỗi giờ, `TELEMETRY_PERIOD_MS = 5000`, tự kết nối lại MQTT sau 22,5 s không nghe broker (lần 14:07 17/12: Wi-Fi nghẽn ~22 s, mất 4 mẫu QoS 0, trạm không reset)
+> - Test: firmware 39 (24/12: 39 pass, chạy bằng `.venv`); lần chạy đủ gần nhất 24/12: 124 pass (ml 29 · backend 37 · firmware 37 · dashboard 21) | Docker: backend + dashboard + guest build lại 2026-12-17, healthy
+> - Phần cứng: **BMP280 đã cháy** (bỏ qua lỗi, áp suất không còn là đầu vào); BH1750 không có số; DHT22, YL-83, MQ-2 chạy. Firmware **2.1.3** (nạp qua USB COM5 24/12 15:48; MQ-2 bão hoà vẫn giữ còi) — đồng bộ NTP mỗi lần khởi động và mỗi giờ, `TELEMETRY_PERIOD_MS = 5000`, tự kết nối lại MQTT sau 22,5 s không nghe broker (lần 14:07 17/12: Wi-Fi nghẽn ~22 s, mất 4 mẫu QoS 0, trạm không reset)
 > - **Mạng và board (2026-12-23):** trạm dùng Wi-Fi hotspot `test99` của laptop (broker 192.168.137.1); `credentials.py` quét lúc khởi động, không thấy hotspot thì lùi về Wi-Fi nhà (192.168.2.125). Đã đổi sang **board ESP32 mới** (USB tốt, COM5, MAC 5c:01:3b:9c:f7:30) nạp fw 2.1.2 qua USB; board cũ hỏng cổng USB nên chỉ nạp được qua OTA. Trạm không gửi số vẫn dự báo nhiệt/ẩm từ Open-Meteo (nguồn `open-meteo`, không tính vào cộng dồn Google). ⚠️ DHT22 trên board mới đã có số; MQ-2 chưa hiệu chuẩn (cả 2 board). ⚠️ **Link công khai đã đổi sang tên miền mới 23/12 18:45 — cần in QR mới.
 > - Edge: **luật 4 cấp** ✅ (không mô hình AI cho khí) | ⚠️ chưa có thí nghiệm khí có nhãn → chưa có bảng Recall / báo động giả / độ trễ
 > - Sơ đồ khối (drawio trang 1) khớp code 2026-12-23: BMP280 đã cháy, đầu vào dự báo = số đo trạm + Open-Meteo Previous Runs, Telegram (khí, kết nối, tóm tắt 3 giờ), trang Bằng chứng → ảnh mới ở slide 4 (`VKU_SLIDE_Newbie_v3.pptx`)
@@ -332,7 +332,7 @@ python -m aiot_ml.train_forecast    # ghi registry + experiments.csv, chỉ thă
   - **Hysteresis** 15 %, **debounce** lên 3 / xuống 5 mẫu (cấp 3 lên ngay)
   - **Cấp cuối** = `max(luật, lệnh escalate từ cloud)`. ~~Fusion `max(rule, model)`, chế độ `rule`/`model`/`hybrid`~~ — bỏ 2026-11-27 cùng mô hình khí
   - **Priority (fixed): Danger > Warning > Advisory > Normal**; cấp ≥ 2 luôn chiếm màn TFT
-- [x] Phát hiện **lỗi cảm biến** MQ-2: mất kết nối (< 5 mV), ADC bão hoà (> 3250 mV) → alert `sensor_fault` ✅. Bỏ lỗi "đứng yên" (fw 2.1.1): không khí sạch thì MQ-2 nằm ở đáy ADC ≈ 142 mV hàng giờ là bình thường
+- [x] Phát hiện **lỗi cảm biến** MQ-2: mất kết nối (< 5 mV), ADC bão hoà (> 3250 mV) → alert `sensor_fault` ✅. Bão hoà **vẫn giữ báo động khí**, chỉ mất tín hiệu mới đưa cấp về 0 (fw 2.1.3, đã nạp 2026-12-24). Bỏ lỗi "đứng yên" (fw 2.1.1): không khí sạch thì MQ-2 nằm ở đáy ADC ≈ 142 mV hàng giờ là bình thường
 - [x] Tắt còi 5 phút bằng lệnh `mute` (không có nút vật lý), vẫn giữ cấp và LED; cấp tăng thêm thì còi kêu lại ✅
 - [x] Publish `alert` mỗi khi đổi cấp, kèm `cause`, `edge_level`, `edge_latency_ms`; `test_alarm` gửi `type: test` (không Telegram/Email); `escalate` từ cloud nâng cấp ✅
 - [x] Kiểm chứng trên trạm thật (2026-11-16): xịt gas bật lửa 2868 mV (Rs/R0 0,37 ≈ 5170 ppm) → cấp 3 (đèn đỏ + còi), hạ dần về 0 khi gas tan ✅
@@ -634,7 +634,7 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 
 **Alert service** (`app/services/alert_service.py`):
 - [x] Lưu alert từ edge + **xác nhận/leo thang** ở cloud (chạy mỗi 30 s): xu hướng ppm 10 phút so với 60 phút trước; cloud leo thang thì gửi `cmd: escalate` xuống edge.
-- [x] Thông báo theo cấp: cấp 1 chỉ ghi log + dashboard; cấp 2 Telegram; cấp 3 Telegram + Email, nhắc lại tới khi ack (`test` không gửi, không nhắc).
+- [x] Thông báo theo cấp: cấp 1 chỉ ghi log + dashboard; cấp 2 Telegram; cấp 3 Telegram + Email, nhắc lại tới khi khí về cấp 0 hoặc có người ack (`test` không gửi, không nhắc; `sensor_fault` không nhắc). Tin viết bằng câu dễ hiểu, không hiện mã kỹ thuật (2026-12-24). Đợt khí đã lên cấp 2–3 thì khi về cấp 0 luôn gửi tin "ĐÃ AN TOÀN", kể cả khi hạ dần qua cấp 1.
 - [x] Cooldown chống spam, bảng `notifications` lưu lịch sử gửi.
 - [x] Ack từ dashboard (`POST /api/alerts/{id}/ack`) và nút inline "Đã xử lý" trên Telegram.
 

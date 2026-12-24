@@ -6,6 +6,7 @@ import pytest
 
 import config
 from display import COLS1, COLS2, N_ROWS, compose_rows
+from edge_gas import FAULT_DISCONNECTED, FAULT_SATURATED
 from readings import RawSample
 from station import Station
 from storage import Storage
@@ -98,6 +99,40 @@ def test_warmup_then_gas_alert_and_telemetry(station):
     assert alerts[-1]["level"] == 3 and "gas_ppm>2000" in alerts[-1]["cause"]
     assert "buzzer_continuous" in alerts[-1]["action"]
     assert station.actuator_states(now)[3]
+
+
+def run_mv(st, link, mvs, t0=0):
+    """Như run() nhưng đưa thẳng điện áp MQ-2 (mV), để thử mất tín hiệu và bão hoà."""
+    now = t0
+    for mv in mvs:
+        r = raw(st, 50.0)
+        r.gas_mv = mv
+        st.sample_step(r, now)
+        st.net_step(link, now)
+        now += 1000
+    return now
+
+
+def test_saturated_mq2_keeps_alarm(station):
+    """Bão hoà = khí vượt thang đo: vẫn báo lỗi cảm biến nhưng còi phải kêu, không được về cấp 0 (2026-12-24)."""
+    link = FakeLink()
+    now = run_mv(station, link, [400.0] * (config.MQ2_WARMUP_S + 5))
+    now = run_mv(station, link, [3300.0] * 30, now)
+    assert station.act.level == 3 and station.actuator_states(now)[3]
+    assert [a["level"] for a in link.of("alert") if a["type"] == "gas"] == [3]
+    faults = [a for a in link.of("alert") if a["type"] == "sensor_fault"]
+    assert [a["fault"] for a in faults] == [FAULT_SATURATED]
+    assert link.of("telemetry")[-1]["sensor_ok"]["gas"] is False
+    now = run_mv(station, link, [400.0] * 30, now)  # hết khí thì phải tự tắt
+    assert station.act.level == 0 and not station.actuator_states(now)[3]
+
+
+def test_disconnected_mq2_stays_silent(station):
+    link = FakeLink()
+    now = run_mv(station, link, [400.0] * (config.MQ2_WARMUP_S + 5))
+    now = run_mv(station, link, [0.0] * 30, now)
+    assert station.act.level == 0 and not station.actuator_states(now)[3]
+    assert [a["fault"] for a in link.of("alert") if a["type"] == "sensor_fault"] == [FAULT_DISCONNECTED]
 
 
 def test_config_and_commands(station):

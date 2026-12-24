@@ -1,4 +1,4 @@
-FW_VERSION = "2.1.2"
+FW_VERSION = "2.1.3"
 DEVICE_ID = "station01"
 TOPIC_PREFIX = "vku/aiot/"
 

@@ -187,6 +187,104 @@ def test_level3_reminders_until_ack(app_client, token):
     assert a["acknowledged_by"] == "admin" and a["ack_ts"]
 
 
+def test_reminders_stop_when_gas_is_gone(app_client):
+    """Khí về cấp 0 thì ngừng nhắc dù chưa ai bấm xác nhận; báo động mới vẫn được nhắc (2026-12-24)."""
+    r = rt()
+    r.settings.reminder_every_s = 0
+    r.mqtt.handle("vku/aiot/station01/alert", alert_payload(3, 0, 211, 2715))
+    assert r.alerts.reminders() == 1  # khí còn đậm, chưa ai xác nhận: vẫn nhắc
+    r.mqtt.handle("vku/aiot/station01/alert", alert_payload(0, 3, 212, 216))
+    assert r.alerts.reminders() == 0
+    r.mqtt.handle("vku/aiot/station01/alert", alert_payload(3, 0, 213, 2600))
+    assert r.alerts.reminders() == 1
+
+
+def safe_messages(r):
+    return [m["text"] for m in r.notifier.sent if m["channel"] == "telegram" and "ĐÃ AN TOÀN" in m["text"]]
+
+
+@pytest.mark.parametrize("path", [(3, 0), (3, 1, 0), (3, 2, 1, 0), (1, 2, 1, 0)])
+def test_safe_message_after_danger_whatever_the_path_down(app_client, path):
+    """Đã báo cấp 2–3 thì khi về 0 luôn có đúng một tin an toàn, kể cả khi ghé qua cấp 1 (lần thử 16:03 24/12/2026)."""
+    r = rt()
+    seq, prev = 240, 0
+    for episode in range(2):  # đợt thứ hai ngay sau đợt đầu: thời gian chờ chống tin lặp không được nuốt tin an toàn
+        r.notifier.sent.clear()
+        for level in path:
+            assert safe_messages(r) == []
+            seq += 1
+            r.mqtt.handle("vku/aiot/station01/alert", alert_payload(level, prev, seq, 2600 if level else 80))
+            prev = level
+        assert len(safe_messages(r)) == 1, (episode, path)
+        assert "80 ppm" in safe_messages(r)[0]
+
+
+def test_no_safe_message_after_level1_only(app_client):
+    """Cấp 1 không gửi tin báo động nên về 0 cũng không gửi, kể cả sau một đợt nguy hiểm đã kết thúc."""
+    r = rt()
+    for seq, (level, prev) in enumerate([(3, 0), (0, 3), (1, 0), (0, 1)], start=260):
+        if seq == 262:
+            r.notifier.sent.clear()
+        r.mqtt.handle("vku/aiot/station01/alert", alert_payload(level, prev, seq, 400))
+    assert r.notifier.sent == []
+
+
+def test_sensor_fault_is_not_reminded(app_client):
+    """Firmware ≥ 2.1.3 gửi sensor_fault cấp 3 khi MQ-2 bão hoà; báo một lần, việc nhắc lại do cảnh báo khí lo."""
+    r = rt()
+    r.settings.reminder_every_s = 0
+    p = {"device_id": "station01", "ts": now_ts(), "seq": 221, "type": "sensor_fault", "sensor": "mq2", "fault": 3,
+         "level": 3, "prev_level": 3}
+    r.mqtt.handle("vku/aiot/station01/alert", json.dumps(p).encode())
+    assert r.alerts.reminders() == 0
+
+
+def test_alert_text_is_plain_vietnamese(app_client):
+    r = rt()
+    p = json.loads(alert_payload(3, 0, 231, 2715))
+    p.update(cause=["gas_ppm>300", "slope_high", "gas_ppm>1000", "gas_ppm>2000"],
+             action=["led_red_solid", "buzzer_continuous"])
+    r.notifier.sent.clear()
+    r.settings.reminder_every_s = 0
+    r.mqtt.handle("vku/aiot/station01/alert", json.dumps(p).encode())
+    r.alerts.reminders()
+    p.update(level=0, prev_level=3, seq=232, cause=[], action=["led_green"], gas_ppm=216)
+    r.mqtt.handle("vku/aiot/station01/alert", json.dumps(p).encode())
+    texts = [m["text"] for m in r.notifier.sent if m["channel"] == "telegram"]
+    assert len(texts) == 3
+    start, remind, end = texts
+    for t in texts:
+        assert not re.search(r"led_|buzzer_|slope_|gas_ppm|\bedge\b|Cấp trước", t), t
+    assert "vượt 2000 ppm" in start and "vượt 300" not in start and "tăng nhanh" in start
+    assert "còi kêu liên tục" in start and "2715 ppm" in start
+    assert "NHẮC LẠI" in remind and "Bình thường" in end and "216 ppm" in end
+
+
+def test_alert_text_keeps_unknown_codes(app_client):
+    from types import SimpleNamespace
+    a = SimpleNamespace(level=2, prev_level=1, type="gas", ts=dt.datetime.now(dt.timezone.utc), device_id="station01",
+                        gas_ppm=900.0, cause=["ma_moi<1"], message="hanh_dong_moi", source="cloud")
+    t = rt().notifier.format_alert(a)
+    assert "ma_moi&lt;1" in t and "hanh_dong_moi" in t and "áy chủ" in t
+
+
+@pytest.mark.parametrize("sender,label", [
+    ({"id": 123456, "first_name": "An", "last_name": "Trần"}, "An Trần"),
+    ({"id": 123456, "first_name": "An", "username": "an_tran"}, "An"),
+    ({"id": 123456, "username": "an_tran"}, "an_tran"),
+    ({"id": 123456}, "123456")])
+def test_ack_button_shows_person_name(app_client, monkeypatch, sender, label):
+    from app.services import notifier as nt
+    posts, acks = [], []
+    monkeypatch.setattr(nt.httpx, "post", lambda url, json=None, timeout=None: posts.append((url, json)))
+    cq = {"id": "q1", "data": "ack:7", "from": sender, "message": {"chat": {"id": 1}, "message_id": 2}}
+    rt().notifier.handle_callback(cq, lambda i, by: acks.append((i, by)) or True)
+    button = posts[-1][1]["reply_markup"]["inline_keyboard"][0][0]["text"]
+    assert button == f"✅ {label} đã xử lý"
+    # CSDL hiện trên dashboard công khai: không lưu họ tên thật
+    assert acks == [(7, f"telegram:{sender.get('username') or sender['id']}")]
+
+
 def test_back_to_normal_resolves_and_notifies(app_client):
     r = rt()
     r.mqtt.handle("vku/aiot/station01/alert", alert_payload(2, 0, 301))

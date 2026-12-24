@@ -45,7 +45,7 @@ Sơ đồ khối toàn hệ thống: `system_block_diagram.drawio`, trang 1 (xem
    - Tính khí từ MQ-2: Rs = RL·(Vc − Vout)/Vout, ppm = 574,25·(Rs/R0)^−2,222.
    - Tính điểm sương, chỉ số nhiệt, áp suất quy về mực biển.
    - Phân mức mưa: lấy mức cao nhất trong 3 lần đọc.
-   - Phát hiện MQ-2 lỗi: kẹt, mất kết nối hoặc bão hoà.
+   - Phát hiện MQ-2 lỗi: mất kết nối (cấp khí về 0) hoặc bão hoà (khí vượt thang đo, vẫn giữ báo động).
 2. **Luật cảnh báo khí** (`edge_gas.py`, `alert.py`) — không dùng mô hình AI
    - Tính độ dốc ppm trên 10 mẫu gần nhất và tốc độ tăng nhiệt độ trên 60 mẫu.
    - Luật 4 cấp: ngưỡng 300 / 1 000 / 2 000 ppm; độ dốc ≥ 15 ppm/s; nhiệt tăng ≥ 1 °C/phút khi đã ở cấp 2.
@@ -96,7 +96,7 @@ Sơ đồ khối toàn hệ thống: `system_block_diagram.drawio`, trang 1 (xem
 
 ## IPO-3 Dịch vụ cảnh báo (cloud)
 
-**Vai trò:** báo cho người dùng đúng kênh, nhắc lại tới khi có người xử lý, phát hiện trạm mất kết nối.
+**Vai trò:** báo cho người dùng đúng kênh, nhắc lại tới khi hết khí hoặc có người xử lý, phát hiện trạm mất kết nối.
 
 **Input**
 - Cảnh báo từ trạm: cấp, cấp trước đó, nguyên nhân, điểm số.
@@ -123,7 +123,7 @@ Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
 | ------------ | ----------------------------------- | -------------------------------------------------------------------------------- |
 | Leo thang    | 30 s                                | ppm tăng ở cả hai nửa cửa sổ 10 phút thì nâng 1 cấp và gửi `escalate` xuống trạm |
 | Offline      | 15 s                                | Trạm im lặng quá 60 s hoặc có LWT thì tạo cảnh báo `device_offline`              |
-| Nhắc lại     | Kiểm tra 20 s, gửi lại sau mỗi 60 s | Cảnh báo cấp 3 chưa ai xác nhận thì gửi lại kèm "[NHẮC LẠI]"                     |
+| Nhắc lại     | Kiểm tra 20 s, gửi lại sau mỗi 60 s | Cảnh báo khí cấp 3 chưa hết và chưa ai xác nhận thì gửi lại kèm "[NHẮC LẠI]"     |
 
 **Output**
 - Tin Telegram (có nút "Đã xử lý") và Email.
