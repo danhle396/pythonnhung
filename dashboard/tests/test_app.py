@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import re
+import sys
 from pathlib import Path
 from unittest import mock
 
@@ -62,7 +64,7 @@ def test_page_renders_without_exception(page):
     at.query_params["page"] = page
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert at.radio[0].value == ["Tổng quan", "Biểu đồ", "Dự báo", "Cảnh báo", "Thiết bị", "Mô hình", "Bằng chứng"][PAGES.index(page)]
+    assert at.radio[0].value == ["Overview", "Charts", "Forecast", "Alerts", "Device", "Models", "Evidence"][PAGES.index(page)]
     assert any("topbar" in h.proto.body for h in at.html), "thiếu thanh trên cùng"
 
 
@@ -71,7 +73,7 @@ def test_overview_shows_sensor_status():
     at.query_params["page"] = "overview"
     at.run()
     html = " ".join(h.proto.body for h in at.html)
-    assert "Tình trạng cảm biến" in html
+    assert "Sensor status" in html
     hidden = {"bmp", "bh"}  # khớp HIDDEN_SENSORS trong app.py
     shown = [s for s in FIX["/api/sensors/station01"]["sensors"] if s["sensor"] not in hidden]
     for s in shown:
@@ -79,11 +81,11 @@ def test_overview_shows_sensor_status():
     for s in FIX["/api/sensors/station01"]["sensors"]:
         if s["sensor"] in hidden:
             assert s["name"] not in html, f"{s['name']} phải bị ẩn"
-    assert "Áp suất MSL" not in html and "Ánh sáng" not in html
+    assert "MSL pressure" not in html and "Light" not in html
     bad = [s for s in shown if s["status"] == "error"]
     if bad:
-        assert "Cảm biến đang lỗi" in html
-        assert "card alert" in html and "⚠ Lỗi" in html
+        assert "Faulty sensors" in html
+        assert "card alert" in html and "⚠ Fault" in html
 
 
 def test_ack_and_config_submit():
@@ -99,7 +101,7 @@ def test_ack_and_config_submit():
     at = st_testing.AppTest.from_file(APP, default_timeout=60)
     at.query_params["page"] = "device"
     at.run()
-    at.button(key="FormSubmitter:cfg-💾 Gửi cấu hình xuống thiết bị").click().run()
+    at.button(key="FormSubmitter:cfg-💾 Send configuration to device").click().run()
     put = [j for m, u, j in SENT if m == "PUT"]
     assert put and put[0]["th1"] < put[0]["th2"] < put[0]["th3"]
 
@@ -127,10 +129,10 @@ def test_forecast_page_rain_from_ensemble_and_google_entry(monkeypatch):
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     html = " ".join(h.proto.body for h in at.html)
-    assert "Mưa lúc +1 giờ" in html and "Ensemble " in html
-    assert "Xác suất mưa so với Google" in html and "2 giờ đã nhập" in html and "50 % số giờ lệch ≤ 10" in html
+    assert "Rain at +1 h" in html and "Ensemble " in html
+    assert "Rain probability vs. Google" in html and "2 hours entered" in html and "50 % of hours within ≤ 10" in html
     assert "17:00 20/11" in html and "❌" in html and "✅" in html
-    assert any("Học lại" in b.label and b.disabled for b in at.button), "chưa đủ 40 giờ thì không cho học lại"
+    assert any("Re-fit" in b.label and b.disabled for b in at.button), "chưa đủ 40 giờ thì không cho học lại"
 
 
 def test_evidence_page_shows_saved_runs(tmp_path, monkeypatch):
@@ -151,12 +153,12 @@ def test_evidence_page_shows_saved_runs(tmp_path, monkeypatch):
     at.run()
     assert not at.exception, [e.value for e in at.exception]
     html = " ".join(h.proto.body for h in at.html)
-    assert "11.34" in html and "9.56" in html and "chưa đạt" in html
-    assert len(at.get("image")) == 1 and "CHƯA ĐẠT" in at.code[0].value
+    assert "11.34" in html and "9.56" in html and "not met" in html
+    assert len(at.get("image")) == 1 and "NOT MET" in at.code[0].value and "Accumulated" in at.code[0].value
 
 
 def test_connection_events_have_own_labels():
-    """Tin mất/có lại kết nối không mang nhãn "1 · Chú ý" của thang cảnh báo khí."""
+    """Tin mất/có lại kết nối không mang nhãn "1 · Attention" của thang cảnh báo khí."""
     alerts = [dict(FIX["/api/alerts"][0], id=901, type="device_offline", level=1, source="cloud", cause=["lwt"],
                    message="Lần cuối nhận số lúc 14:46:01 17/12.", ts="2026-12-17T07:46:25+00:00"),
               dict(FIX["/api/alerts"][0], id=902, type="device_online", level=0, source="cloud", cause=["reconnect"],
@@ -169,17 +171,65 @@ def test_connection_events_have_own_labels():
         at.run()
     assert not at.exception, [e.value for e in at.exception]
     rows = [h.proto.body for h in at.html if "alert-row" in h.proto.body]
-    off = next(r for r in rows if "Trạm mất kết nối" in r)
-    on = next(r for r in rows if "Trạm có lại kết nối" in r)  # cấp 0 vẫn hiện dù bộ lọc mặc định là 1–3
+    off = next(r for r in rows if "Station offline" in r)
+    on = next(r for r in rows if "Station reconnected" in r)  # cấp 0 vẫn hiện dù bộ lọc mặc định là 1–3
     gas = next(r for r in rows if "gas" in r)
-    assert "🔴 Mất kết nối" in off and "Chú ý" not in off and "14:46:01" in off
-    assert "🟢 Có lại kết nối" in on and "26 giây" in on
-    assert "1 · Chú ý" in gas and "350 ppm" in gas
-    # Bộ lọc có nhãn kết nối; bỏ chọn "Mất kết nối" thì tin đó biến mất, tin khí và tin có lại kết nối vẫn còn
+    assert "🔴 Offline" in off and "Attention" not in off and "14:46:01" in off
+    assert "🟢 Reconnected" in on and "about 26 s" in on
+    assert "1 · Attention" in gas and "350 ppm" in gas
+    # Bộ lọc có nhãn kết nối; bỏ chọn "Offline" thì tin đó biến mất, tin khí và tin có lại kết nối vẫn còn
     ms = at.multiselect[0]
-    assert "🔴 Mất kết nối" in ms.options and "🪫 Mất kết nối lâu" in ms.options and "🟢 Có lại kết nối" in ms.options and "⚠ Cảm biến lỗi" in ms.options
+    assert "🔴 Offline" in ms.options and "🪫 Long offline" in ms.options and "🟢 Reconnected" in ms.options and "⚠ Sensor fault" in ms.options
     with mock.patch.dict(FIX, {"/api/alerts": alerts}):
         ms.unselect("device_offline").run()
     rows = [h.proto.body for h in at.html if "alert-row" in h.proto.body]
-    assert not any("Trạm mất kết nối" in r for r in rows)
-    assert any("Trạm có lại kết nối" in r for r in rows) and any("350 ppm" in r for r in rows)
+    assert not any("Station offline" in r for r in rows)
+    assert any("Station reconnected" in r for r in rows) and any("350 ppm" in r for r in rows)
+
+
+VN = re.compile("[À-ÃÈ-ÊÌÍÒ-ÕÙÚÝà-ãè-êìíò-õùúýĂăĐđĨĩŨũƠơƯưẠ-ỹ]")
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_no_vietnamese_left_on_page(page):
+    """Dashboard hiển thị toàn tiếng Anh, kể cả tin đã lưu trong CSDL và nhật ký giám sát thật."""
+    at = st_testing.AppTest.from_file(APP, default_timeout=60)
+    at.query_params["page"] = page
+    at.run()
+    texts = [h.proto.body for h in at.html] + [m.value for m in at.markdown] + [c.value for c in at.code]
+    texts += [x.value for k in ("info", "warning", "error", "caption") for x in getattr(at, k)]
+    texts += [w.label for k in ("button", "selectbox", "multiselect", "number_input", "toggle", "slider", "date_input",
+                                "text_input", "radio", "expander") for w in at.get(k) if getattr(w, "label", None)]
+    bad = [re.sub("<style>.*?</style>", "", t, flags=re.S) for t in texts]
+    bad = [t[:300] for t in bad if VN.search(t)]
+    assert not bad, bad
+
+
+def _i18n():
+    sys.path.insert(0, str(HERE.parent))
+    import i18n
+    return i18n
+
+
+def test_i18n_keeps_numbers_and_unknown_text():
+    tr = _i18n()
+    assert tr.api("Mất kết nối ngắn khoảng 42 giây (từ 17:58:11 23/12). Nguyên nhân: Wi-Fi chập chờn (dưới 1 phút), "
+                  "lượt pin vẫn tiếp tục.") == ("Short disconnection, about 42 s (since 17:58:11 23/12). Cause: unstable "
+                                                "Wi-Fi (under 1 min); the battery run continues.")
+    assert tr.api("led_green") == "led_green" and tr.api(None) == ""
+    assert tr.note("khong-co", "ghi chú lạ\n") == "ghi chú lạ"
+
+
+def test_i18n_covers_backend_sensor_messages():
+    """Câu trong backend đổi mà quên dịch thì test này hỏng (chỉ chạy khi có mã nguồn backend)."""
+    src = HERE.parents[1] / "backend" / "app"
+    if not src.exists():
+        pytest.skip("không có backend")
+    tr = _i18n()
+    for m in ["Trạm không gửi dữ liệu trong 10 phút (lần cuối 18:03:54 23/12)", "Trạm mất kết nối từ 18:03:54 23/12",
+              "Mất dữ liệu: không đọc được cảm biến (kiểm tra dây, nguồn, địa chỉ I²C)",
+              "Chập chờn: 3/40 lần đọc lỗi trong 10 phút", "Đang làm nóng — chưa đánh giá khí", "Hoạt động bình thường",
+              "Cảm biến báo lỗi (tín hiệu đứng yên, mất tín hiệu hoặc bão hoà)",
+              "Tín hiệu đứng yên ở mức thấp nhất ADC đo được (≈ 142 mV) ≥ 5 phút: không khí rất sạch hoặc AO chưa nối "
+              "vào GPIO32 — thử xả gas bật lửa (không đánh lửa) gần cảm biến"]:
+        assert not VN.search(tr.api(m)), tr.api(m)

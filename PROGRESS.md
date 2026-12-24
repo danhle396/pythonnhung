@@ -556,3 +556,11 @@ Cập nhật lần cuối: 2026-12-23 (trạm chuyển sang hotspot laptop, home
 - Header báo cáo: Khoa (trái), GVHD (phải), tên chương + số trang ở footer. Tên khoa EN: Faculty of Electronics and Computer Engineering.
 - `demo/`: đổi tên 32 file theo nội dung; bảng tên cũ → mới ở `demo/_ten_cu_ten_moi.txt`.
 - Chưa commit.
+
+### 2026-12-24 — Dashboard tiếng Anh, thay ảnh báo cáo/slide EN
+
+- Dashboard (localhost + link công khai) chuyển hết sang tiếng Anh. Tin tiếng Việt từ backend/CSDL/nhật ký giám sát được dịch lúc hiển thị (`dashboard/i18n.py`), dữ liệu gốc giữ nguyên. Thêm câu mới ở backend thì thêm luật dịch vào file này.
+- Test dashboard 21/21 đạt (chạy trong container), có test bắt chữ tiếng Việt còn sót ở cả 7 trang.
+- Hình 5.3–5.5 (báo cáo EN) và slide 17–19 (EN): dựng lại giao diện tiếng Anh từ số thật trong CSDL đúng thời điểm ảnh gốc (13:30 17/12, 18:29–18:30 18/12). RSSI −55 dBm lấy từ ảnh gốc vì CSDL không lưu.
+- Bỏ phần vỏ chống mưa (chưa làm thật) khỏi báo cáo và slide EN. Hai file tiếng Việt không sửa nữa.
+- Chưa commit.

@@ -165,7 +165,7 @@ def pill(label: str, kind: str = "") -> str:
 
 def topbar(subtitle: str, pills: list[str]) -> str:
     return (f"<header class='topbar'><div class='brand'><span class='logo'>◐</span><div>"
-            f"<h1>Trạm AIoT giám sát môi trường</h1><p>{esc(subtitle)}</p></div></div>"
+            f"<h1>AIoT Environment Monitoring Station</h1><p>{esc(subtitle)}</p></div></div>"
             f"<div class='topbar-right'>{''.join(pills)}</div></header>")
 
 
@@ -217,6 +217,6 @@ def line_chart(df, x: str, y: str, color: str, height: int = 220, x_format: str 
         y=alt.Y(f"{y}:Q", title=None, scale=scale, axis=alt.Axis(format="~g",
                                                                 tickCount=5)), y2=alt.datum(lo))
     line = base.mark_line(color=color, strokeWidth=2).encode(
-        y=f"{y}:Q", tooltip=[alt.Tooltip(f"{x}:T", title="Thời gian", format="%H:%M %d/%m"),
-                             alt.Tooltip(f"{y}:Q", title="Giá trị", format=".2f")])
+        y=f"{y}:Q", tooltip=[alt.Tooltip(f"{x}:T", title="Time", format="%H:%M %d/%m"),
+                             alt.Tooltip(f"{y}:Q", title="Value", format=".2f")])
     return alt.layer(area, line).properties(height=height)
