@@ -78,7 +78,6 @@ services:
       API_URL: http://backend:8000
       DASHBOARD_USER: ${ADMIN_USER:-admin}
       DASHBOARD_PASS: ${ADMIN_PASS:-admin123}
-    volumes: ["./docs/evidence/google_check:/app/docs/evidence/google_check:ro"]  # trang Bằng chứng, cập nhật ngay
     depends_on:
       backend: {condition: service_healthy}
     ports: ["${DASHBOARD_HOST_PORT:-8501}:8501"]
@@ -99,7 +98,6 @@ services:
       API_URL: http://backend:8000
       DASHBOARD_USER: ${ADMIN_USER:-admin}
       DASHBOARD_PASS: ${ADMIN_PASS:-admin123}
-    volumes: ["./docs/evidence/google_check:/app/docs/evidence/google_check:ro"]
     depends_on:
       backend: {condition: service_healthy}
     ports: ["127.0.0.1:8502:8501"]

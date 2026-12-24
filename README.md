@@ -19,7 +19,7 @@ dự báo thời tiết, bằng thư viện chuẩn: **LightGBM** (GBDT dự bá
 firmware/   ESP32 + MicroPython: cảm biến, luật cảnh báo khí 4 cấp, MQTT client tự viết, đệm offline, màn TFT ST7735
 ml/         pipeline huấn luyện/suy luận dự báo thời tiết (scikit-learn, LightGBM, statsmodels, PyTorch)
 backend/    FastAPI + SQLAlchemy + MQTT ingest + alert/forecast service + Telegram
-dashboard/  Streamlit (7 trang, có trang Bằng chứng giám sát so với Google; giao diện `theme.py` + `.streamlit/config.toml`) + smoke test · grafana/  dashboard Grafana provision sẵn (tuỳ chọn)
+dashboard/  Streamlit (5 trang; giao diện `theme.py` + `.streamlit/config.toml`) + smoke test · grafana/  dashboard Grafana provision sẵn (tuỳ chọn)
 broker/     cấu hình Mosquitto (auth + ACL theo thiết bị, TLS tuỳ chọn)
 tools/      label_logger.py (ghi nhãn thí nghiệm khí để đánh giá luật), load_test.py, render_drawio.py (draw.io → PNG), md_to_docx.py,
             google_check.py (sai số so với Google theo lượt pin, cộng dồn), evidence.py (lưu ảnh + số mỗi lượt kiểm tra)
@@ -69,7 +69,7 @@ Model mới chỉ được thăng cấp trong `ml/models/registry.json` khi tố
 cd ml && pytest -q                    # 29 test: feature, luật edge ≡ firmware, Holt-Winters ≡ statsmodels, ensemble mưa
 cd backend && pytest -q tests         # 50 test API, ingest, cảnh báo, forecast (mưa ensemble, học theo số Google, Open-Meteo, BMP280 cháy), Telegram, integration với Mosquitto thật
 pytest -q firmware/tests              # 39 test firmware MicroPython chạy trên PC (logic, driver, toàn luồng, mpy-cross)
-pytest -q dashboard/tests             # 21 test: 7 trang (kể cả không còn chữ tiếng Việt) dashboard + ack + gửi cấu hình + khung mưa so với Google + trang Bằng chứng + nhãn tin kết nối (API giả)
+pytest -q dashboard/tests             # 18 test: 5 trang (kể cả không còn chữ tiếng Việt) dashboard + ack + nút lệnh trang Device + khung mưa so với Google + nhãn tin kết nối (API giả)
 python tools/load_test.py --devices 50 --duration 60 --api http://localhost:8000
 ```
 
@@ -97,7 +97,7 @@ nhãn ghi bởi `tools/label_logger.py`.
   giải thích: `docs/architecture/diagrams.md`
 - Toàn dự án theo mô hình Input – Xử lý – Output: `docs/architecture/ipo.md` · Firmware: `firmware/README.md`
 - **Slide**: `docs/report/VKU_SLIDE_Newbie_v4.pptx` (bản mới nhất 2026-12-23; `_v3` 2026-12-17, `_v2` bản 2026-12-16, `VKU_SLIDE_Newbie.pptx` bản 2026-11-27)
-- Bằng chứng giám sát so với Google: `docs/evidence/google_check/` (ảnh + số mỗi lượt, mục lục `INDEX.md`), trang **Bằng chứng** trên dashboard
+- Bằng chứng giám sát so với Google: `docs/evidence/google_check/` (ảnh + số mỗi lượt, mục lục `INDEX.md`)
 
 ### Sinh lại sơ đồ
 Mọi sơ đồ là file draw.io, ảnh PNG nằm cạnh file `.drawio` (slide 4–6 dùng các ảnh này).

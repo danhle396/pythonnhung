@@ -11,18 +11,18 @@
 
 > **TRẠNG THÁI (2026-12-24): Phase 1 (phần mềm + ML) ✅ | 1.7 Mưa miễn phí ⚠️ 51 giờ Google khác nhau, 4 ngày: đủ điều kiện học lại, chưa bấm | 2.2 Phần cứng ✅ trạm chạy ngoài trời bằng sạc dự phòng | 2.5–2.6 Đo đạc hiện trường ⚠️ giám sát so với Google đang chạy, thí nghiệm khí ❌**
 > - **Dự báo nhiệt/ẩm (huấn luyện lại 2026-12-17, người dùng duyệt):** đầu vào = số đo trạm (DHT22, lượt chạy liên tục hiện tại) + **dự báo Open-Meteo phát hành trước ≥ 1 ngày** (Previous Runs `*_previous_day1`: thay đổi nhiệt/ẩm, mây, mưa 1/3/6 h); **bỏ áp suất** (BMP280 đã cháy). Tập test 2026: MAE T 1h **0,358 °C** (target < 1,0) | MAE H 1h **2,186 %RH** (target < 5) | F1 mưa 3h **0,845** (target > 0,75). Không dùng Historical Forecast API (rò rỉ tương lai: thử ra MAE 0,05)
-> - **Giám sát so với Google (luật ở `CLAUDE.md`)**: lịch `aiot-google-check` 3 giờ/lần, đánh giá theo **lượt pin** (mất số > 10 phút = lượt mới), sai số **cộng dồn**, chỉ "đạt" khi < 10 **và** ≥ **4 ngày**. Cộng dồn tới 13:52 17/12: nhiệt **11,34 % (chưa đạt** — DHT22 trong vỏ nóng hơn ngoài trời vài độ, người dùng chấp nhận, ghi đúng số), ẩm 4,87 % (1/4 ngày), mưa 9,56 điểm (2/4 ngày). Mỗi lượt lưu ảnh + số vào `docs/evidence/google_check/` (`tools/evidence.py`), xem ở trang **Bằng chứng**
+> - **Giám sát so với Google (luật ở `CLAUDE.md`)**: lịch `aiot-google-check` 3 giờ/lần, đánh giá theo **lượt pin** (mất số > 10 phút = lượt mới), sai số **cộng dồn**, chỉ "đạt" khi < 10 **và** ≥ **4 ngày**. Cộng dồn tới 13:52 17/12: nhiệt **11,34 % (chưa đạt** — DHT22 trong vỏ nóng hơn ngoài trời vài độ, người dùng chấp nhận, ghi đúng số), ẩm 4,87 % (1/4 ngày), mưa 9,56 điểm (2/4 ngày). Mỗi lượt lưu ảnh + số vào `docs/evidence/google_check/` (`tools/evidence.py`) (trang Bằng chứng trên dashboard đã bỏ 24/12)
 > - Mưa hiển thị: Open-Meteo Ensemble hiệu chỉnh theo Google + YL-83; số Google đã nhập **102 lượt**, lệch TB **9,64 điểm**, **67,6 %** lệch ≤ 10; tính mỗi giờ một lần (51 giờ) là **10,93 điểm**
 > - **Telegram** ✅ bot `@vku_aiot_station_bot` (token chỉ trong `.env`): cảnh báo khí cấp 2–3, **báo mất / có lại kết nối** (luật, ghi thời gian mất bằng giây/phút; có lại < 1 phút = Wi-Fi chập chờn, 1–10 phút = chưa rõ nguyên nhân, quá 10 phút thêm tin "🪫 mất kết nối lâu: hết pin hoặc rút nguồn"), tóm tắt thời tiết **3 giờ/lần** (số đo hiện tại + dự báo theo giờ đồng hồ), nút "📨 Gửi thời tiết qua Telegram" trên trang Thiết bị
 > - **Link công khai cho thầy** (QR): `https://flood-messaging-style-scotland.trycloudflare.com/` → container `guest` (cùng code dashboard, tự đăng nhập admin giống localhost từ 2026-12-17 — ai có link cũng điều khiển được trạm). Mỗi lần sửa phải build lại `dashboard guest` và mở link kiểm tra. Quick tunnel: khởi động lại `cloudflared` là đổi tên miền, QR cũ chết
-> - Test 24/12: **139 pass** (ml 29 · backend 50 · firmware 39 · dashboard 21) | Docker: backend + dashboard + guest build lại 2026-12-17, healthy
+> - Test 24/12: **136 pass** (ml 29 · backend 50 · firmware 39 · dashboard 18) | Docker: backend + dashboard + guest build lại 2026-12-17, healthy
 > - Phần cứng: **BMP280 đã cháy** (bỏ qua lỗi, áp suất không còn là đầu vào); BH1750 không có số; DHT22, YL-83, MQ-2 chạy. Firmware **2.1.3** (nạp qua USB COM5 24/12 15:48; MQ-2 bão hoà vẫn giữ còi) — đồng bộ NTP mỗi lần khởi động và mỗi giờ, `TELEMETRY_PERIOD_MS = 5000`, tự kết nối lại MQTT sau 22,5 s không nghe broker (lần 14:07 17/12: Wi-Fi nghẽn ~22 s, mất 4 mẫu QoS 0, trạm không reset)
 > - **Mạng và board (2026-12-23):** trạm dùng Wi-Fi hotspot `test99` của laptop (broker 192.168.137.1); `credentials.py` quét lúc khởi động, không thấy hotspot thì lùi về Wi-Fi nhà (192.168.2.125). Đã đổi sang **board ESP32 mới** (USB tốt, COM5, MAC 5c:01:3b:9c:f7:30) nạp fw 2.1.2 qua USB; board cũ hỏng cổng USB nên chỉ nạp được qua OTA. Trạm không gửi số vẫn dự báo nhiệt/ẩm từ Open-Meteo (nguồn `open-meteo`, không tính vào cộng dồn Google). ⚠️ DHT22 trên board mới đã có số; MQ-2 chưa hiệu chuẩn (cả 2 board). ⚠️ **Link công khai đã đổi sang tên miền mới 23/12 18:45 — cần in QR mới.
 > - Edge: **luật 4 cấp** ✅ (không mô hình AI cho khí) | ⚠️ chưa có thí nghiệm khí có nhãn → chưa có bảng Recall / báo động giả / độ trễ
 > - Sơ đồ khối (drawio trang 1) khớp code 2026-12-23: BMP280 đã cháy, đầu vào dự báo = số đo trạm + Open-Meteo Previous Runs, Telegram (khí, kết nối, tóm tắt 3 giờ), trang Bằng chứng → ảnh mới ở slide 4 (`VKU_SLIDE_Newbie_v3.pptx`)
 > - Tài liệu nộp: slide `VKU_SLIDE_Newbie_v4.pptx` (bản mới nhất 23/12; v1, v2, v3 giữ nguyên); báo cáo `bao_cao.md/.docx` **đã xoá** (người dùng, 2026-11-27)
-> - **Bản tiếng Anh (24/12):** `BAOCAO_AIoT_Python_DoAn_EN.docx` (38 trang), `VKU_SLIDE_AIoT_Python_DoAn_EN.pptx` (39 slide); PDF nguồn công thức trong `docs/`; lưu đồ `docs/architecture/flowcharts_en.drawio`
-> - **Bản tiếng Việt (24/12, cùng nội dung bản tiếng Anh):** `BAOCAO_AIoT_Python_DoAn.docx` (38 trang), `VKU_SLIDE_AIoT_Python_DoAn.pptx` (39 slide); lưu đồ `docs/architecture/flowcharts.drawio`
+> - **Bản tiếng Anh (24/12):** `BAOCAO_AIoT_Python_DoAn_EN.docx` (37 trang), `VKU_SLIDE_AIoT_Python_DoAn_EN.pptx` (39 slide); PDF nguồn công thức trong `docs/`; lưu đồ `docs/architecture/flowcharts_en.drawio`
+> - **Bản tiếng Việt (24/12, cùng nội dung bản tiếng Anh):** `BAOCAO_AIoT_Python_DoAn.docx` (35 trang), `VKU_SLIDE_AIoT_Python_DoAn.pptx` (39 slide); lưu đồ `docs/architecture/flowcharts.drawio`
 > - **Bước tiếp theo NGAY:** để lịch giám sát chạy thêm ≥ 2 ngày (đủ 4 ngày); ngày thứ 3 trở đi bấm **Học lại hiệu chỉnh** mưa; làm thí nghiệm khí có nhãn (độ trễ, Recall, báo động giả)
 
 **Cách cập nhật file này (sau MỖI lần thay đổi):** (1) sửa khối **TRẠNG THÁI** ở trên — ngày, số liệu, số test, cảnh báo, bước
@@ -638,7 +638,7 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 - [x] Lưu alert từ edge + **xác nhận/leo thang** ở cloud (chạy mỗi 30 s): xu hướng ppm 10 phút so với 60 phút trước; cloud leo thang thì gửi `cmd: escalate` xuống edge.
 - [x] Thông báo theo cấp: cấp 1 chỉ ghi log + dashboard; cấp 2 Telegram; cấp 3 Telegram + Email, nhắc lại tới khi khí về cấp 0 hoặc có người ack (`test` không gửi, không nhắc; `sensor_fault` không nhắc). Tin viết bằng câu dễ hiểu, không hiện mã kỹ thuật (2026-12-24). Đợt khí đã lên cấp 2–3 thì khi về cấp 0 luôn gửi tin "ĐÃ AN TOÀN", kể cả khi hạ dần qua cấp 1.
 - [x] Cooldown chống spam, bảng `notifications` lưu lịch sử gửi.
-- [x] Ack từ dashboard (`POST /api/alerts/{id}/ack`) và nút inline "Đã xử lý" trên Telegram.
+- [x] Ack từ dashboard (`POST /api/alerts/{id}/ack`) và nút inline "Đã tiếp nhận" trên Telegram.
 
 **Forecast service** (`app/services/forecast_service.py` + `ml/src/forecast_infer.py`):
 - [x] APScheduler mỗi 10 phút (`FORECAST_EVERY_MIN`): lấy dữ liệu, tạo feature, gọi model, lưu `forecasts`, publish `.../forecast`.
@@ -667,14 +667,14 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 - [x] **Biểu đồ** từng đại lượng (1h / 24h / 7 ngày), tải CSV.
 - [x] **Dự báo:** thực tế vs dự báo, khoảng tin cậy, xác suất mưa từng giờ +1/+3/+6 (thẻ ghi số ensemble và phần điều chỉnh của trạm), bảng sai số so với số đo trạm, khung **"Xác suất mưa so với Google"**: form nhập 5 ô Google, bảng Google vs hệ thống, % số giờ lệch ≤ 10, nút **Học lại hiệu chỉnh** (≥ 40 giờ).
 - [x] **Cảnh báo:** timeline, lọc theo cấp, nút ack, nguồn edge/cloud.
-- [x] **Thiết bị:** form ngưỡng/chu kỳ/chế độ, nút `test_alarm`, `mute`, `calibrate`, `reboot`; lịch sử config/lệnh.
-- [x] **Mô hình:** registry (phiên bản, metric, ngày train) + kết quả.
+- [x] **Thiết bị:** thông tin trạm, nút `test_alarm`, `mute`, `reboot`, gửi thời tiết lên Telegram (bỏ form ngưỡng, nút `calibrate`, lịch sử config/lệnh ngày 2026-12-24; API và firmware giữ nguyên).
+- [x] ~~**Mô hình**, **Bằng chứng**~~: bỏ khỏi dashboard ngày 2026-12-24 (người dùng yêu cầu), còn 5 trang; số liệu vẫn ở `docs/report/results_forecast.md` và `docs/evidence/google_check/`.
 - [x] URL `?page=` / `?device=`, giờ địa phương, trục 24h; dùng được trên điện thoại (layout Streamlit).
 - [x] Giao diện theo phong cách dashboard bản giữa kỳ: thanh trên cùng, nút phân đoạn, thẻ số đo viền màu, panel bo góc, sáng/tối (`.streamlit/config.toml`, `dashboard/theme.py`).
 
 **Thông báo** (`backend/app/services/notifier.py`):
 - [x] Telegram bot: `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` trong `.env`. [ ] ⚙ Tạo bot thật (BotFather) và điền `chat_id`.
-- [x] Mẫu tin theo cấp (emoji, giá trị, thời gian, vị trí, link dashboard); nút inline "Đã xử lý" gọi ack; tin tóm tắt thời tiết 6h sáng.
+- [x] Mẫu tin theo cấp (emoji, giá trị, thời gian, vị trí, link dashboard); nút inline "Đã tiếp nhận" gọi ack; tin tóm tắt thời tiết 6h sáng.
 - [x] Email SMTP cho cấp 3 (`SMTP_*`, `ALERT_EMAIL_TO`).
 
 #### 2.2.8 Top-level — Docker Compose
@@ -688,7 +688,7 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 #### Unit Tests (pytest)
 - [x] `ml/tests/` — **29 test**: lưu/nạp joblib, Holt-Winters ≡ statsmodels, feature không rò rỉ, hysteresis/debounce, luật edge ≡ firmware, chọn ngưỡng F1, bảng Markdown, ensemble mưa (tách mô hình, tỉ lệ phương án bỏ thành viên thiếu số liệu, cấu hình mặc định, điều chỉnh trạm ≤ 10, học hiệu chỉnh theo Google, ánh xạ đẳng biến khi phi tuyến, cần ≥ 40 giờ).
 - [x] `firmware/tests/` — **37 test**: đồng bộ NTP sau mỗi lần khởi động và mỗi giờ (fw 2.1.2), filter, MQ-2 đứng yên không phải lỗi, keepalive ping khi gửi dày, luật 4 cấp (không mô hình), alert manager, driver BMP280, đệm offline, toàn luồng trạm với schema backend, MQTT client với broker tối giản + Mosquitto thật, mpy-cross biên dịch mọi module, không còn file C/C++.
-- [x] `dashboard/tests/` — **12 test**: 7 trang (thêm **Bằng chứng**) + ack + gửi config + khung mưa so với Google + trang Bằng chứng đọc thư mục ảnh/số + nhãn riêng cho tin mất/có lại kết nối trên API giả (`streamlit.testing.AppTest`, fixture chụp từ trạm thật bằng `capture_fixture.py`).
+- [x] `dashboard/tests/` — **17 test** (24/12): 5 trang + ack + gửi config + khung mưa so với Google + nhãn riêng cho tin mất/có lại kết nối trên API giả (`streamlit.testing.AppTest`, fixture chụp từ trạm thật bằng `capture_fixture.py`).
 
 #### Integration Tests
 - [x] `backend/tests/` — **37 test**: schema, ingest, mức mưa tính từ `rain_raw`, dự báo từ lượt chạy trạm, xung mưa ngắn, chống trùng, cảnh báo (cấp, cooldown, leo thang, `test`), forecast (mưa từ ensemble, YL-83 ướt cộng điểm, dự phòng LightGBM khi ensemble lỗi, nhập số Google → học lại hiệu chỉnh), API, integration Mosquitto thật → ingest → DB → API (gửi bù, cmd, LWT). Thêm 2026-12-17: dự báo khi BMP280 cháy (DHT22 + áp suất khí hậu), giữ áp suất thật khi đủ, dự báo theo Open-Meteo, tin tóm tắt Telegram, nút gửi thời tiết, báo mất/có lại kết nối đúng 1 lần, ghi thời gian mất bằng giây/phút, mất quá 10 phút báo hết pin/rút nguồn đúng 1 lần. Thêm 2026-12-18: trạm không gửi số vẫn dự báo nhiệt/ẩm từ số Open-Meteo (không dùng giờ tương lai).
@@ -768,8 +768,8 @@ Giá trị lỗi gửi `null`; `ts = 0` khi ESP32 chưa có NTP (backend thay b�
 ### 2.7 Tích hợp Mở rộng
 
 - [x] Grafana (profile `monitoring`): datasource TimescaleDB + dashboard `grafana/dashboards/vku_aiot.json` (đã kiểm tra kết nối DB).
-- [x] Bot Telegram thật `@vku_aiot_station_bot` + `chat_id` (2026-12-17): cảnh báo khí, mất/có lại kết nối, tóm tắt 3 giờ/lần, nút "Đã xử lý" để ack, nút gửi thời tiết trên dashboard.
-- [x] Link công khai Cloudflare quick tunnel → container `guest` (2026-12-17), trang **Bằng chứng** giám sát so với Google.
+- [x] Bot Telegram thật `@vku_aiot_station_bot` + `chat_id` (2026-12-17): cảnh báo khí, mất/có lại kết nối, tóm tắt 3 giờ/lần, nút "Đã tiếp nhận" để ack, nút gửi thời tiết trên dashboard.
+- [x] Link công khai Cloudflare quick tunnel → container `guest` (2026-12-17) (trang Bằng chứng đã bỏ 24/12).
 - [ ] (Tuỳ chọn) VPS / Oracle Cloud / Raspberry Pi; HiveMQ/EMQX Cloud để demo từ xa.
 - [ ] (Hướng phát triển) MQ-5/MQ-135, relay/quạt hút.
 

@@ -21,7 +21,7 @@ Sơ đồ khối toàn hệ thống: `system_block_diagram.drawio`, trang 1 (xem
 | IPO-2 | Thu nhận và lưu trữ   | telemetry, alert, status, ack               | Kiểm tra dữ liệu, chống trùng, ghi lô            | Dữ liệu trong CSDL, luồng realtime               | `backend/app/mqtt/ingest.py`               |
 | IPO-3 | Cảnh báo (cloud)      | Cảnh báo từ trạm, ppm 10 phút gần nhất, LWT | Chọn kênh theo cấp, leo thang, phát hiện offline | Telegram/Email, lệnh `escalate`                  | `backend/app/services/alert_service.py`    |
 | IPO-4 | Dự báo (cloud)        | Số đo trạm (hoặc Open-Meteo khi trạm im), Ensemble, số Google nhập tay | GBDT nhiệt độ/độ ẩm, xác suất mưa từ ensemble    | Dự báo 1/3/6 giờ, bản tin cho TFT                | `backend/app/services/forecast_service.py` |
-| IPO-5 | Dashboard và REST API | Thao tác người dùng, dữ liệu CSDL           | JWT, truy vấn, cấu hình có phiên bản             | 7 trang Streamlit, Grafana, CSV, lệnh xuống trạm | `backend/app/api/`, `dashboard/`           |
+| IPO-5 | Dashboard và REST API | Thao tác người dùng, dữ liệu CSDL           | JWT, truy vấn, cấu hình có phiên bản             | 5 trang Streamlit, Grafana, CSV, lệnh xuống trạm | `backend/app/api/`, `dashboard/`           |
 | IPO-6 | Huấn luyện mô hình    | Open-Meteo 03/2024–2026 + Previous Runs     | scikit-learn, LightGBM: huấn luyện, chọn mô hình | File mô hình dự báo, bảng kết quả                | `ml/` (chạy trên laptop)                   |
 
 ## IPO-1 Firmware ESP32 (edge)
@@ -126,7 +126,7 @@ Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
 | Nhắc lại     | Kiểm tra 20 s, gửi lại sau mỗi 60 s | Cảnh báo khí cấp 3 chưa hết và chưa ai xác nhận thì gửi lại kèm "[NHẮC LẠI]"     |
 
 **Output**
-- Tin Telegram (có nút "Đã xử lý") và Email.
+- Tin Telegram (có nút "Đã tiếp nhận") và Email.
 - Lệnh `escalate` xuống trạm; trạm nâng cấp theo.
 - Bảng `alerts` (nguồn edge/cloud, thời điểm ack, số lần đã gửi) và `notifications` (kênh, độ trễ, thành công).
 - Sự kiện realtime cho dashboard.
@@ -185,7 +185,7 @@ Cùng một (trạm, loại, cấp) không gửi lại trong 120 s (cooldown).
 - Streamlit vẽ biểu đồ theo giờ địa phương. Grafana đọc thẳng TimescaleDB.
 
 **Output**
-- 7 trang Streamlit: Tổng quan, Biểu đồ, Dự báo, Cảnh báo, Thiết bị, Mô hình, Bằng chứng (ảnh + số giám sát so với Google).
+- 5 trang Streamlit: Tổng quan, Biểu đồ, Dự báo, Cảnh báo, Thiết bị.
 - Bản cho link công khai (container `guest`, tự đăng nhập admin như localhost) chia sẻ qua Cloudflare quick tunnel.
 - Dashboard Grafana, file CSV.
 - Bản tin `cmd` và `config` gửi xuống trạm.

@@ -101,7 +101,7 @@ class Notifier:
         body = {"chat_id": self.s.telegram_chat_id, "text": text, "parse_mode": "HTML",
                 "disable_web_page_preview": True}
         if alert_id is not None:
-            body["reply_markup"] = {"inline_keyboard": [[{"text": "✅ Đã xử lý", "callback_data": f"ack:{alert_id}"}]]}
+            body["reply_markup"] = {"inline_keyboard": [[{"text": "✅ Đã tiếp nhận", "callback_data": f"ack:{alert_id}"}]]}
         try:
             r = httpx.post(self._api("sendMessage"), json=body, timeout=10)
             ok = r.status_code == 200 and r.json().get("ok", False)
@@ -129,7 +129,7 @@ class Notifier:
             return False
 
     def handle_callback(self, cq: dict | None, on_ack):
-        """Người dùng bấm "Đã xử lý": nút hiện tên người bấm; CSDL (dashboard công khai) chỉ lưu username hoặc mã số."""
+        """Người dùng bấm "Đã tiếp nhận": nút hiện tên người bấm; CSDL (dashboard công khai) chỉ lưu username hoặc mã số."""
         if not cq or not str(cq.get("data", "")).startswith("ack:"):
             return
         alert_id = int(cq["data"].split(":", 1)[1])
@@ -144,7 +144,7 @@ class Notifier:
         if msg and ok:
             httpx.post(self._api("editMessageReplyMarkup"),
                        json={"chat_id": msg["chat"]["id"], "message_id": msg["message_id"],
-                             "reply_markup": {"inline_keyboard": [[{"text": f"✅ {name} đã xử lý",
+                             "reply_markup": {"inline_keyboard": [[{"text": f"✅ {name} đã tiếp nhận",
                                                                     "callback_data": "noop"}]]}},
                        timeout=10)
 

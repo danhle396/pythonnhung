@@ -13,7 +13,7 @@ st_testing = pytest.importorskip("streamlit.testing.v1")
 HERE = Path(__file__).resolve().parent
 APP = str(HERE.parent / "app.py")
 FIX = json.loads((HERE / "api_fixture.json").read_text(encoding="utf-8"))
-PAGES = ["overview", "charts", "forecast", "alerts", "device", "models", "evidence"]
+PAGES = ["overview", "charts", "forecast", "alerts", "device"]
 
 
 class Resp:
@@ -64,7 +64,7 @@ def test_page_renders_without_exception(page):
     at.query_params["page"] = page
     at.run()
     assert not at.exception, [e.value for e in at.exception]
-    assert at.radio[0].value == ["Overview", "Charts", "Forecast", "Alerts", "Device", "Models", "Evidence"][PAGES.index(page)]
+    assert at.radio[0].value == ["Overview", "Charts", "Forecast", "Alerts", "Device"][PAGES.index(page)]
     assert any("topbar" in h.proto.body for h in at.html), "thiếu thanh trên cùng"
 
 
@@ -88,7 +88,7 @@ def test_overview_shows_sensor_status():
         assert "card alert" in html and "⚠ Fault" in html
 
 
-def test_ack_and_config_submit():
+def test_ack_and_device_page():
     SENT.clear()
     at = st_testing.AppTest.from_file(APP, default_timeout=60)
     at.query_params["page"] = "alerts"
@@ -101,9 +101,17 @@ def test_ack_and_config_submit():
     at = st_testing.AppTest.from_file(APP, default_timeout=60)
     at.query_params["page"] = "device"
     at.run()
-    at.button(key="FormSubmitter:cfg-💾 Send configuration to device").click().run()
-    put = [j for m, u, j in SENT if m == "PUT"]
-    assert put and put[0]["th1"] < put[0]["th2"] < put[0]["th3"]
+    labels = [b.label for b in at.button]
+    for keep in ("Test buzzer", "Mute buzzer 5 min", "Reboot", "Send weather to Telegram"):
+        assert any(keep in x for x in labels), keep
+    assert not any("Calibrate" in x or "Send configuration" in x for x in labels) and not at.number_input
+    html = " ".join(h.proto.body for h in at.html)
+    assert "Thresholds" not in html and "Configuration history" not in html and "Command history" not in html
+    assert "Commands go through MQTT" not in html and not at.expander
+    for text, cmd in (("Test buzzer", "test_alarm"), ("Mute buzzer", "mute"), ("Reboot", "reboot")):
+        SENT.clear()
+        next(b for b in at.button if text in b.label).click().run()
+        assert [j for m, u, j in SENT if m == "POST" and u.endswith("/cmd")] == [{"cmd": cmd}]
 
 
 def test_forecast_page_rain_from_ensemble_and_google_entry(monkeypatch):
@@ -135,26 +143,14 @@ def test_forecast_page_rain_from_ensemble_and_google_entry(monkeypatch):
     assert any("Re-fit" in b.label and b.disabled for b in at.button), "chưa đủ 40 giờ thì không cho học lại"
 
 
-def test_evidence_page_shows_saved_runs(tmp_path, monkeypatch):
-    """Trang Bằng chứng đọc thư mục docs/evidence/google_check: bảng tóm tắt, ảnh, số Google, check.txt."""
-    from PIL import Image
-    d = tmp_path / "2026-12-17_1352"
-    d.mkdir()
-    Image.new("RGB", (40, 20), "white").save(d / "01_google_nhiet_do.jpg")
-    (d / "check.txt").write_text("Cộng dồn mọi lượt (đạt khi ...):\n"
-                                 "  Nhiệt độ (%)   n=  12  ngày=2  lệch TB  11.34  lớn nhất  19.46  CHƯA ĐẠT\n"
-                                 "  Độ ẩm (%)      n=   2  ngày=1  lệch TB   4.87  lớn nhất   8.19  dưới 10\n"
-                                 "  Mưa (điểm)     n=  18  ngày=2  lệch TB   9.56  lớn nhất  27.26  dưới 10\n", encoding="utf-8")
-    (d / "google.json").write_text('{"hum_now": 72, "hours": [{"t": "2026-12-17T13:00", "temp": 28, "pop": 0}]}',
-                                   encoding="utf-8")
-    monkeypatch.setenv("EVIDENCE_DIR", str(tmp_path))
-    at = st_testing.AppTest.from_file(APP, default_timeout=60)
-    at.query_params["page"] = "evidence"
-    at.run()
-    assert not at.exception, [e.value for e in at.exception]
-    html = " ".join(h.proto.body for h in at.html)
-    assert "11.34" in html and "9.56" in html and "not met" in html
-    assert len(at.get("image")) == 1 and "NOT MET" in at.code[0].value and "Accumulated" in at.code[0].value
+def test_removed_pages_fall_back_to_overview():
+    """Trang Models và Evidence đã bỏ (24/12/2026): link cũ mở trang Overview, không lỗi."""
+    for page in ("models", "evidence"):
+        at = st_testing.AppTest.from_file(APP, default_timeout=60)
+        at.query_params["page"] = page
+        at.run()
+        assert not at.exception, [e.value for e in at.exception]
+        assert at.radio[0].value == "Overview" and at.radio[0].options == ["Overview", "Charts", "Forecast", "Alerts", "Device"]
 
 
 def test_connection_events_have_own_labels():
@@ -233,3 +229,26 @@ def test_i18n_covers_backend_sensor_messages():
               "Tín hiệu đứng yên ở mức thấp nhất ADC đo được (≈ 142 mV) ≥ 5 phút: không khí rất sạch hoặc AO chưa nối "
               "vào GPIO32 — thử xả gas bật lửa (không đánh lửa) gần cảm biến"]:
         assert not VN.search(tr.api(m)), tr.api(m)
+
+
+def test_chart_breaks_line_where_station_sent_nothing():
+    import pandas as pd
+    sys.path.insert(0, str(HERE.parent))
+    import theme as ui
+    day = "2026-12-24 "
+    df = pd.DataFrame({"ts": pd.to_datetime([day + t for t in ("15:40", "15:50", "16:00", "16:30", "19:50")]),
+                       "hum": [77.2, 73.4, 74.2, 77.19, 77.5]})
+    d = ui.break_gaps(df, "ts", "hum", pd.Timedelta(minutes=10))
+    assert d["hum"].isna().tolist() == [False, False, False, True, False, True, False]
+    assert d.loc[d["alone"], "ts"].dt.strftime("%H:%M").tolist() == ["16:30", "19:50"]
+    assert d["hum"].dropna().tolist() == df["hum"].tolist()  # số đo giữ nguyên
+    band = ui.break_gaps(df.assign(lower=70.0), "ts", "hum", pd.Timedelta(minutes=10), keep=["lower"])
+    assert band["lower"].isna().tolist() == band["hum"].isna().tolist()  # dải tin cậy đứt cùng chỗ với đường
+    full = ui.break_gaps(df.iloc[:3], "ts", "hum", pd.Timedelta(minutes=10))
+    assert len(full) == 3 and not full["alone"].any()
+    # cảm biến hỏng từ 16:00: trục giờ vẫn kéo tới 19:50 (dòng cuối của trạm), không rút ngắn về 16:00
+    df["ts"] = df["ts"].dt.tz_localize("Asia/Ho_Chi_Minh")
+    df.loc[3:, "hum"] = float("nan")
+    d = ui.break_gaps(df, "ts", "hum", pd.Timedelta(minutes=10))
+    assert d["ts"].max() == df["ts"].max() and d["hum"].dropna().tolist() == [77.2, 73.4, 74.2]
+    ui.line_chart(df, "ts", "hum", "#000000", max_gap=pd.Timedelta(minutes=10)).to_dict()

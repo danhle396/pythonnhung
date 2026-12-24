@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import datetime as dt
 import os
-from pathlib import Path
 
 import altair as alt
 import pandas as pd
@@ -14,8 +13,6 @@ import theme as ui
 
 API = os.environ.get("API_URL", "http://localhost:8000").rstrip("/")
 TZ = "Asia/Ho_Chi_Minh"
-REPO = Path(__file__).resolve().parents[1]
-EVIDENCE = Path(os.environ.get("EVIDENCE_DIR") or REPO / "docs" / "evidence" / "google_check")
 
 # Tin không phải cảnh báo khí: nhãn riêng thay cho "1 · Chú ý" / "0 · Bình thường" của thang 4 cấp gas
 EVENT_LABEL = {"device_offline": ("🔴 Offline", "#dc2626", "Station offline"),
@@ -37,6 +34,8 @@ TARGET_NAME = {"temp": "Temperature (°C)", "hum": "Humidity (%)", "rain_prob": 
 RAIN_MAX_DEV = 10  # mục tiêu: xác suất mưa không lệch số Google (nhập tay) quá 10 điểm %
 WINDOWS = {"1 hour": (dt.timedelta(hours=1), "raw", "%H:%M"), "24 hours": (dt.timedelta(hours=24), "10m", "%H:%M"),
            "7 days": (dt.timedelta(days=7), "1h", "%d/%m")}
+# Hai điểm cách nhau quá mức này = trạm không gửi số ở giữa → biểu đồ đứt nét (raw: 60 s như mốc báo mất kết nối)
+MAX_GAP = {"raw": pd.Timedelta(seconds=60), "10m": pd.Timedelta(minutes=10), "1h": pd.Timedelta(hours=1)}
 SERIES = {"temp_dht": ("Temperature", "°C", ui.COLORS["temp"]), "hum": ("Humidity", "%RH", ui.COLORS["hum"]),
           "pressure_msl": ("MSL pressure", "hPa", ui.COLORS["pressure"]), "lux": ("Light", "lux", ui.COLORS["light"]),
           "rain_level": ("Rain level", "0–3", ui.COLORS["rain"]), "gas_ppm": ("Gas", "ppm", ui.COLORS["gas"]),
@@ -48,7 +47,7 @@ SERIES = {k: v for k, v in SERIES.items() if k not in {_HIDDEN_SERIES[x] for x i
 _HIDDEN_NAMES = {"bmp": "BMP280", "bh": "BH1750"}
 RAIN = ["Dry", "Drizzle", "Moderate", "Heavy"]
 PAGES = {"overview": "Overview", "charts": "Charts", "forecast": "Forecast", "alerts": "Alerts",
-         "device": "Device", "models": "Models", "evidence": "Evidence"}
+         "device": "Device"}
 SENSOR_COLORS = {"ok": ui.LEVEL_COLORS[0], "warn": ui.LEVEL_COLORS[1], "error": ui.LEVEL_COLORS[3],
                  "unknown": "#8e9aab"}
 
@@ -263,12 +262,13 @@ def page_charts():
         return
     df = pd.DataFrame(data)
     df["ts"] = to_local(df["ts"])
+    st.caption("Broken line = the station sent no data. A single dot = one isolated reading.")
     grid = st.columns(2)
     for i, c in enumerate(x for x in cols if x in df):
         name, unit, color = SERIES[c]
         with grid[i % 2], panel(f"chart-{c}"):
             st.html(ui.title(f"{name} ({unit})"))
-            st.altair_chart(ui.line_chart(df, "ts", c, color, x_format=xf), width="stretch", theme=None)
+            st.altair_chart(ui.line_chart(df, "ts", c, color, x_format=xf, max_gap=MAX_GAP[res]), width="stretch", theme=None)
     left, right = st.columns([2, 1])
     with left, panel("stats"):
         rows = [{"Quantity": f"{SERIES[c][0]} ({SERIES[c][1]})", "Min": fmt(df[c].min(), 1),
@@ -406,6 +406,7 @@ def page_forecast():
         if not len(d):
             continue
         color = ui.COLORS["temp" if tgt == "temp" else "hum"]
+        d = ui.break_gaps(d, "valid_at", "value", MAX_GAP["1h"], keep=["lower", "upper"])  # đứt nét khi không có dự báo
         base = alt.Chart(d).encode(x=alt.X("valid_at:T", title=None, axis=alt.Axis(format="%H:%M %d/%m")))
         band = base.mark_area(opacity=0.15, color=color).encode(
             y=alt.Y("lower:Q", scale=alt.Scale(zero=False), title=None), y2="upper:Q")
@@ -416,12 +417,14 @@ def page_forecast():
                                   alt.Tooltip("upper:Q", title="High", format=".1f")])
         layers = [band, line]
         if len(obs) and obs_col[tgt] in obs:
-            layers.append(alt.Chart(obs).mark_line(color=ui.COLORS["observed"], strokeDash=[4, 3]).encode(
-                x="ts:T", y=f"{obs_col[tgt]}:Q"))
+            o = alt.Chart(ui.break_gaps(obs, "ts", obs_col[tgt], MAX_GAP["1h"])).encode(x="ts:T", y=f"{obs_col[tgt]}:Q")
+            layers += [o.mark_line(color=ui.COLORS["observed"], strokeDash=[4, 3]),
+                       o.transform_filter("datum.alone").mark_circle(color=ui.COLORS["observed"], size=30, opacity=1)]
         with cols[i], panel(f"fc-{tgt}"):
             st.html(ui.title(TARGET_NAME[tgt], f"+{horizon} h"))
             st.altair_chart(alt.layer(*layers).properties(height=250), width="stretch", theme=None)
-    st.html("<p class='note'>Coloured line: forecast; shaded area: 95 % confidence interval. Grey dashes: station readings.</p>")
+    st.html("<p class='note'>Coloured line: forecast; shaded area: 95 % confidence interval. Grey dashes: station readings. "
+            "Broken line: no data in that period.</p>")
     err = forecast_vs_station(h, obs, obs_col)
     if len(err):
         with panel("fc-err"):
@@ -482,159 +485,29 @@ def page_alerts():
 # ------------------------------------------------------------------ Thiết bị
 def page_device():
     dev = api_get(f"/api/devices/{device}") or {}
-    cfg = (dev.get("config") or {}).get("config") or {}
     st.html(ui.info_bar([("Device", tr.api(dev.get("name", device))), ("Location", tr.api(dev.get("location")) or "—"),
                          ("Firmware", dev.get("fw") or "—"),
                          ("Last seen", local_ts(dev.get("last_seen"), "%H:%M:%S %d/%m")),
                          ("Status", dev.get("status") or "—")]))
-    left, right = st.columns([1, 2])
-    with left, panel("cmd"):
+    with panel("cmd"):
         st.html(ui.title("Device control"))
-        for cmd, label, kind in [("test_alarm", "🔔 Test buzzer", "primary"), ("mute", "🔇 Mute buzzer 5 min", "secondary"),
-                                 ("calibrate", "🎯 Calibrate R0", "secondary"), ("reboot", "⏻ Reboot", "secondary")]:
-            if st.button(label, width="stretch", type=kind):
+        cols = st.columns(4)
+        for col, (cmd, label, kind) in zip(cols, [("test_alarm", "🔔 Test buzzer", "primary"),
+                                                  ("mute", "🔇 Mute buzzer 5 min", "secondary"),
+                                                  ("reboot", "⏻ Reboot", "secondary")]):
+            if col.button(label, width="stretch", type=kind):
                 r = api_write("POST", f"/api/devices/{device}/cmd", json={"cmd": cmd})
                 if r:
                     st.toast(f"Sent {cmd} (id {r['id'][:8]})")
-        if st.button("📨 Send weather to Telegram", width="stretch"):
+        if cols[3].button("📨 Send weather to Telegram", width="stretch"):
             with st.spinner("Running the forecast and sending…"):
                 r = api_write("POST", f"/api/notify/weather/{device}")
             if r:
                 st.toast("Weather message sent to Telegram")
-        st.html("<p class='note'>Commands go through MQTT <code>…/cmd</code>; the device replies on <code>…/ack</code>. "
-                "The Telegram button sends the current readings and the 1/3/6-hour forecast right away.</p>")
-    with right, panel("cfg"):
-        st.html(ui.title("Thresholds & interval"))
-        with st.form("cfg", border=False):
-            c = st.columns(3)
-            th1 = c[0].number_input("Attention threshold (ppm)", 1.0, 9999.0, float(cfg.get("th1", 300)))
-            th2 = c[1].number_input("Warning threshold (ppm)", 1.0, 9999.0, float(cfg.get("th2", 1000)))
-            th3 = c[2].number_input("Danger threshold (ppm)", 1.0, 9999.0, float(cfg.get("th3", 2000)))
-            c = st.columns(3)
-            slope1 = c[0].number_input("Abnormal slope (ppm/s)", 0.1, 1000.0, float(cfg.get("slope1", 15)))
-            hyst = c[1].slider("Hysteresis", 0.0, 0.45, float(cfg.get("hyst", 0.15)))
-            tel = c[2].number_input("Telemetry interval (ms)", 1000, 600000, int(cfg.get("telemetry_ms", 5000)), step=1000)
-            c = st.columns(3)
-            dbu = c[0].number_input("Debounce up (samples)", 1, 30, int(cfg.get("debounce_up", 3)))
-            dbd = c[1].number_input("Debounce down (samples)", 1, 60, int(cfg.get("debounce_down", 5)))
-            dtemp3 = c[2].number_input("Temp. rise → Danger (°C/min)", 0.1, 20.0, float(cfg.get("dtemp3", 1.0)))
-            if st.form_submit_button("💾 Send configuration to device", type="primary"):
-                r = api_write("PUT", f"/api/devices/{device}/config",
-                              json={"th1": th1, "th2": th2, "th3": th3, "slope1": slope1, "hyst": hyst,
-                                    "telemetry_ms": int(tel), "debounce_up": int(dbu), "debounce_down": int(dbd),
-                                    "dtemp3": dtemp3})
-                if r:
-                    st.toast(f"Configuration v{r['version']} sent — waiting for the device to confirm")
-    hist = api_get(f"/api/devices/{device}/configs") or []
-    cmds = api_get(f"/api/devices/{device}/commands") or []
-    a, b = st.columns(2)
-    with a, panel("cfg-hist"):
-        body = "<p class='empty'>None yet.</p>"
-        if hist:
-            h = pd.DataFrame(hist)[["version", "created_at", "created_by", "acked"]]
-            h["created_at"] = to_local(h["created_at"]).dt.strftime("%H:%M %d/%m")
-            h["acked"] = h["acked"].map({True: "✅", False: "—"})
-            body = ui.table(h.rename(columns={"version": "Version", "created_at": "Time", "created_by": "Sent by",
-                                              "acked": "Received"}))
-        st.html(ui.title("Configuration history") + body)
-    with b, panel("cmd-hist"):
-        body = "<p class='empty'>None yet.</p>"
-        if cmds:
-            c = pd.DataFrame(cmds)[["created_at", "cmd", "created_by", "acked"]]
-            c["created_at"] = to_local(c["created_at"]).dt.strftime("%H:%M %d/%m")
-            c["acked"] = c["acked"].map({True: "✅", False: "—"})
-            body = ui.table(c.rename(columns={"created_at": "Time", "cmd": "Command", "created_by": "Sent by",
-                                              "acked": "Received"}))
-        st.html(ui.title("Command history") + body)
-    if dev.get("last_status"):
-        with st.expander("Detailed status"):
-            st.json(dev["last_status"])
-
-
-# ------------------------------------------------------------------ Mô hình
-def page_models():
-    ms = api_get("/api/models") or []
-    if ms:
-        df = pd.DataFrame(ms)
-        act = df[df.active].sort_values("name")[["name", "model", "model_ver", "metric_name", "metric_value"]].copy()
-        act["metric_value"] = act["metric_value"].map(lambda v: f"{v:.3f}")
-        with panel("models"):
-            st.html(ui.title("Active models", f"{len(act)} models") + ui.table(act.rename(columns={
-                "name": "Name", "model": "Algorithm", "model_ver": "Version", "metric_name": "Metric",
-                "metric_value": "Value"})))
-        with st.expander("Full registry history"):
-            st.dataframe(df[["name", "model_ver", "model", "metric_value", "active", "created_at"]], hide_index=True)
-    for f, name in [("results_forecast.md", "Forecast results")]:
-        p = REPO / "docs" / "report" / f
-        if p.exists():
-            with st.expander(name):
-                st.markdown(tr.report(p.read_text(encoding="utf-8")))
-
-
-# ------------------------------------------------------------------ Bằng chứng giám sát
-EVIDENCE_SHOTS = {"01_google_nhiet_do": "Google Weather: current temperature, humidity and chance of rain",
-                  "02_google_luong_mua": "Google Weather: Precipitation tab",
-                  "03_dashboard_du_bao": "Dashboard: station forecast",
-                  "04_dashboard_sai_so_tram": "Dashboard: forecast error vs. station readings",
-                  "05_dashboard_mua_so_voi_google": "Dashboard: chance of rain vs. Google (after entry)"}
-
-
-def _evidence_summary(d: Path) -> dict:
-    """Đọc 3 dòng cộng dồn cuối trong check.txt (do tools/google_check.py in)."""
-    row = {"Round": d.name.replace("_", " ")}
-    if (d / "note.txt").exists():
-        row["Result"] = "Note: " + tr.note(d.name, (d / "note.txt").read_text(encoding="utf-8"))
-        return row
-    txt = (d / "check.txt").read_text(encoding="utf-8") if (d / "check.txt").exists() else ""
-    cum = txt.split("Cộng dồn")[-1] if "Cộng dồn" in txt else ""
-    for name, key in [("Nhiệt độ", "Temp. (%)"), ("Độ ẩm", "Humidity (%)"), ("Mưa", "Rain (points)")]:
-        ln = next((x for x in cum.splitlines() if x.strip().startswith(name)), "")
-        if "lệch TB" in ln:
-            parts = ln.split()
-            row[key] = parts[parts.index("TB") + 1]
-            row[key + " days"] = next((p.split("=")[1] for p in parts if p.startswith("ngày=")), "")
-    row["Result"] = "MET" if cum.count("ĐẠT") - cum.count("CHƯA ĐẠT") >= 3 else "not met (see details)"
-    return row
-
-
-def page_evidence():
-    runs = sorted([d for d in EVIDENCE.iterdir() if d.is_dir()], reverse=True) if EVIDENCE.exists() else []
-    with panel("ev_sum"):
-        st.html(ui.title("Evidence: forecast monitoring vs. Google Weather", f"{len(runs)} checks")
-                + "<p class='note'>Each round (every 3 hours) captures the Google Weather widget and the dashboard, and stores all figures "
-                  "read and the comparison. Target: accumulated error &lt; 10 % (temperature, humidity) and &lt; 10 points (rain), over "
-                  "≥ 4 different days. Temperature is measured inside the enclosure, so it reads higher than "
-                  "outdoors; figures are recorded as measured, without compensation. "
-                  "Screenshots keep the language used when they were taken.</p>")
-        if not runs:
-            st.info("No saved checks yet.")
-            return
-        st.html(ui.table(pd.DataFrame([_evidence_summary(d) for d in runs]).fillna("—")))
-    with panel("ev_run"):
-        pick = st.selectbox("View round", [d.name for d in runs], format_func=lambda n: n.replace("_", " "))
-        d = EVIDENCE / pick
-        shots = sorted(p for p in d.iterdir() if p.suffix.lower() in (".png", ".jpg", ".jpeg"))
-        for i in range(0, len(shots), 2):
-            cols = st.columns(2)
-            for c, p in zip(cols, shots[i:i + 2]):
-                c.image(str(p), caption=EVIDENCE_SHOTS.get(p.stem, p.stem), width="stretch")
-        if (d / "note.txt").exists():
-            st.warning(tr.note(d.name, (d / "note.txt").read_text(encoding="utf-8")))
-        if (d / "check.txt").exists():
-            st.markdown("**Comparison result** (`check.txt`)")
-            st.code(tr.check((d / "check.txt").read_text(encoding="utf-8")), language=None)
-        if (d / "google.json").exists():
-            import json as _json
-            g = _json.loads((d / "google.json").read_text(encoding="utf-8"))
-            st.markdown("**Figures read from Google** (`google.json`)" + (f": {tr.google(g['source'])}" if g.get("source") else ""))
-            st.html(ui.table(pd.DataFrame(g.get("hours", [])).rename(
-                columns={"t": "Time", "temp": "Temp. (°C)", "pop": "Chance of rain (%)"})))
-        for f in sorted(p for p in d.iterdir() if p.suffix == ".json"):
-            st.download_button(f"Download {f.name}", f.read_bytes(), file_name=f"{pick}_{f.name}", key=f"dl{f.name}")
 
 
 {"overview": page_overview, "charts": page_charts, "forecast": page_forecast, "alerts": page_alerts,
- "device": page_device, "models": page_models, "evidence": page_evidence}[keys[list(PAGES.values()).index(page)]]()
+ "device": page_device}[keys[list(PAGES.values()).index(page)]]()
 
 if st.session_state.get("api_error"):
     st.warning(st.session_state.pop("api_error"))

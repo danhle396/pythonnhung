@@ -4,7 +4,7 @@ Ba tình huống quan trọng nhất, mỗi tình huống là một chuỗi bả
 
 | Tình huống            | Bắt đầu khi                          | Kết thúc khi                      |
 | --------------------- | ------------------------------------ | --------------------------------- |
-| Cảnh báo khí/khói     | MQ-2 đo thấy khí tăng                | Người dùng bấm "Đã xử lý"         |
+| Cảnh báo khí/khói     | MQ-2 đo thấy khí tăng                | Người dùng bấm "Đã tiếp nhận"         |
 | Dự báo thời tiết      | Cứ 10 phút một lần                   | Dự báo hiện trên dashboard và TFT |
 | Đổi cấu hình thiết bị | Người dùng sửa ngưỡng trên dashboard | Trạm xác nhận đã áp dụng          |
 
@@ -19,7 +19,7 @@ Sơ đồ tuần tự: `system_block_diagram.drawio`, trang 3 (ảnh `system_blo
 - **Cloud gửi thông báo theo cấp** (bước 6): cấp 2 gửi Telegram; cấp 3 gửi Telegram và Email.
 - **Leo thang** (bước 7–10): cứ 30 s, cloud xem ppm trong 10 phút gần nhất. Nếu ppm tăng đều, cloud gửi lệnh
   `escalate` để trạm nâng cấp.
-- **Nhắc lại** (bước 11–13): cảnh báo cấp 3 được gửi lại mỗi 60 s cho tới khi khí về cấp 0 hoặc có người bấm "✅ Đã xử lý". Khí về cấp 0 sau cấp 2–3 thì gửi tin "ĐÃ AN TOÀN".
+- **Nhắc lại** (bước 11–13): cảnh báo cấp 3 được gửi lại mỗi 60 s cho tới khi khí về cấp 0 hoặc có người bấm "✅ Đã tiếp nhận". Khí về cấp 0 sau cấp 2–3 thì gửi tin "ĐÃ AN TOÀN".
 
 ## Luồng dự báo thời tiết
 

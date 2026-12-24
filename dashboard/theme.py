@@ -7,6 +7,7 @@ from __future__ import annotations
 import html
 
 import altair as alt
+import pandas as pd
 
 COLORS = {"temp": "#e8590c", "hum": "#1c7ed6", "pressure": "#7048e8", "light": "#d4a106", "rain": "#0c8599",
           "gas": "#c2255c", "forecast": "#2563eb", "observed": "#6b7686"}
@@ -205,8 +206,26 @@ def table(df, raw_html_cols: tuple = ()) -> str:
     return f"<div class='tbl-wrap'><table class='tbl'><thead><tr>{head}</tr></thead><tbody>{''.join(rows)}</tbody></table></div>"
 
 
-def line_chart(df, x: str, y: str, color: str, height: int = 220, x_format: str = "%H:%M"):
+def break_gaps(df, x: str, y: str, max_gap, keep=()):
+    """Cột x, y (và các cột keep) + cờ `alone` để vẽ: chèn một dòng trống vào mỗi khoảng mất số > max_gap để đường đứt nét thay vì
+    nối thẳng qua lúc trạm không gửi số. alone = điểm không có điểm liền kề (đường không vẽ được, phải chấm tròn)."""
+    d = df[[x, y, *keep]].dropna(subset=[x, y]).sort_values(x).reset_index(drop=True)
+    before = (d[x].diff() > max_gap) | (d.index == 0)
+    after = before.shift(-1, fill_value=True)
+    d["alone"] = before & after
+    ends = d.loc[after & (d.index < len(d) - 1), x]
+    # Cảm biến hỏng mà trạm vẫn gửi số khác: thêm mốc đầu/cuối của df để trục giờ không bị rút ngắn, thấy rõ lúc ngừng
+    edges = df[x][(df[x] < d[x].min()) | (df[x] > d[x].max())].agg(["min", "max"]).dropna().drop_duplicates()
+    if len(ends) or len(edges):
+        holes = pd.DataFrame({x: pd.concat([ends + max_gap / 2, edges]), y: float("nan"), "alone": False})
+        d = pd.concat([d, holes]).sort_values(x).reset_index(drop=True)
+    return d
+
+
+def line_chart(df, x: str, y: str, color: str, height: int = 220, x_format: str = "%H:%M", max_gap=None):
     s = df[y].dropna()
+    if max_gap is not None:
+        df = break_gaps(df, x, y, max_gap)
     lo, hi = (float(s.min()), float(s.max())) if len(s) else (0.0, 1.0)
     pad = (hi - lo) * 0.1 or max(abs(hi) * 0.01, 0.5)
     lo, hi = lo - pad, hi + pad
@@ -219,4 +238,8 @@ def line_chart(df, x: str, y: str, color: str, height: int = 220, x_format: str 
     line = base.mark_line(color=color, strokeWidth=2).encode(
         y=f"{y}:Q", tooltip=[alt.Tooltip(f"{x}:T", title="Time", format="%H:%M %d/%m"),
                              alt.Tooltip(f"{y}:Q", title="Value", format=".2f")])
-    return alt.layer(area, line).properties(height=height)
+    layers = [area, line]
+    if max_gap is not None:
+        layers.append(base.transform_filter("datum.alone").mark_circle(color=color, size=45, opacity=1).encode(
+            y=f"{y}:Q", tooltip=line.encoding.tooltip))
+    return alt.layer(*layers).properties(height=height)

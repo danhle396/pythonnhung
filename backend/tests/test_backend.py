@@ -280,7 +280,7 @@ def test_ack_button_shows_person_name(app_client, monkeypatch, sender, label):
     cq = {"id": "q1", "data": "ack:7", "from": sender, "message": {"chat": {"id": 1}, "message_id": 2}}
     rt().notifier.handle_callback(cq, lambda i, by: acks.append((i, by)) or True)
     button = posts[-1][1]["reply_markup"]["inline_keyboard"][0][0]["text"]
-    assert button == f"✅ {label} đã xử lý"
+    assert button == f"✅ {label} đã tiếp nhận"
     # CSDL hiện trên dashboard công khai: không lưu họ tên thật
     assert acks == [(7, f"telegram:{sender.get('username') or sender['id']}")]
 
